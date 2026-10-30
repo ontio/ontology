@@ -270,6 +270,9 @@ func (this *Context) Deserialization(source *common.ZeroCopySource) error {
 	if err != nil {
 		return errors.NewDetailErr(err, errors.ErrNoCode, "deserialize context length error!")
 	}
+	if cNum > MAX_CONTEXT_NUM || cNum > source.Len() {
+		return fmt.Errorf("context count %d exceeds limit %d", cNum, MAX_CONTEXT_NUM)
+	}
 	var contexts [][]byte
 	for i := 0; uint64(i) < cNum; i++ {
 		var irregular, eof bool
@@ -303,6 +306,9 @@ func (contexts *Contexts) Deserialization(source *common.ZeroCopySource) error {
 	cNum, err := utils.DecodeVarUint(source)
 	if err != nil {
 		return errors.NewDetailErr(err, errors.ErrNoCode, "deserialize context length error!")
+	}
+	if cNum > MAX_CONTEXT_NUM || cNum > source.Len() {
+		return fmt.Errorf("context count %d exceeds limit %d", cNum, MAX_CONTEXT_NUM)
 	}
 	for i := 0; uint64(i) < cNum; i++ {
 		var irregular, eof bool

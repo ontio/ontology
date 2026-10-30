@@ -28,7 +28,8 @@ import (
 	"github.com/ontio/ontology/smartcontract/service/native/utils"
 )
 
-//
+const MAX_CONTEXT_NUM = 1024
+
 var _DefaultContexts = [][]byte{[]byte("https://www.w3.org/ns/did/v1"), []byte("https://ontid.ont.io/did/v1")}
 
 func addContext(srvc *native.NativeService) ([]byte, error) {
@@ -115,6 +116,9 @@ func putContexts(srvc *native.NativeService, key []byte, params *Context) error 
 	for i := 0; i < len(params.Contexts); i++ {
 		if (!bytes.Equal(params.Contexts[i], _DefaultContexts[0])) && (!bytes.Equal(params.Contexts[i], _DefaultContexts[1])) {
 			if _, ok := coincidence[common.ToHexString(params.Contexts[i])]; !ok {
+				if len(contexts) >= MAX_CONTEXT_NUM {
+					return fmt.Errorf("too many contexts, max is %d", MAX_CONTEXT_NUM)
+				}
 				contexts = append(contexts, params.Contexts[i])
 				add = append(add, params.Contexts[i])
 			}
@@ -130,11 +134,13 @@ func putContexts(srvc *native.NativeService, key []byte, params *Context) error 
 
 func getCoincidence(contexts [][]byte, params *Context) map[string]bool {
 	repeat := make(map[string]bool)
-	for i := 0; i < len(contexts); i++ {
-		for j := 0; j < len(params.Contexts); j++ {
-			if bytes.Equal(contexts[i], params.Contexts[j]) {
-				repeat[common.ToHexString(params.Contexts[j])] = true
-			}
+	stored := make(map[string]struct{}, len(contexts))
+	for _, context := range contexts {
+		stored[string(context)] = struct{}{}
+	}
+	for _, context := range params.Contexts {
+		if _, ok := stored[string(context)]; ok {
+			repeat[common.ToHexString(context)] = true
 		}
 	}
 	return repeat
@@ -182,6 +188,9 @@ func getContextsWithDefault(srvc *native.NativeService, encId []byte) ([]string,
 }
 
 func storeContexts(contexts Contexts, srvc *native.NativeService, key []byte) error {
+	if len(contexts) > MAX_CONTEXT_NUM {
+		return fmt.Errorf("too many contexts, max is %d", MAX_CONTEXT_NUM)
+	}
 	sink := common.NewZeroCopySink(nil)
 	contexts.Serialization(sink)
 	item := states.StorageItem{}

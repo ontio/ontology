@@ -24,10 +24,44 @@ import (
 	"github.com/ontio/ontology/account"
 	"github.com/ontio/ontology/common"
 	"github.com/ontio/ontology/smartcontract/service/native"
+	"github.com/ontio/ontology/smartcontract/service/native/utils"
 )
 
 func TestContext(t *testing.T) {
 	testcase(t, CaseContext)
+}
+
+func TestContextLimit(t *testing.T) {
+	sink := common.NewZeroCopySink(nil)
+	sink.WriteVarBytes([]byte("did:ont:test"))
+	utils.EncodeVarUint(sink, MAX_CONTEXT_NUM+1)
+	context := new(Context)
+	if err := context.Deserialization(common.NewZeroCopySource(sink.Bytes())); err == nil {
+		t.Fatal("context request exceeding limit must be rejected")
+	}
+
+	sink = common.NewZeroCopySink(nil)
+	utils.EncodeVarUint(sink, MAX_CONTEXT_NUM+1)
+	contexts := new(Contexts)
+	if err := contexts.Deserialization(common.NewZeroCopySource(sink.Bytes())); err == nil {
+		t.Fatal("stored context list exceeding limit must be rejected")
+	}
+
+	testcase(t, func(t *testing.T, n *native.NativeService) {
+		key := []byte("context-limit")
+		stored := make(Contexts, MAX_CONTEXT_NUM)
+		for i := range stored {
+			stored[i] = []byte(fmt.Sprintf("context-%d", i))
+		}
+		if err := storeContexts(stored, n, key); err != nil {
+			t.Fatal(err)
+		}
+
+		params := &Context{Contexts: [][]byte{[]byte("one-more-context")}}
+		if err := putContexts(n, key, params); err == nil {
+			t.Fatal("contexts exceeding cumulative limit must be rejected")
+		}
+	})
 }
 
 func CaseContext(t *testing.T, n *native.NativeService) {
