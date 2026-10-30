@@ -21,6 +21,7 @@ package common
 
 import (
 	"bytes"
+	"container/heap"
 	"sort"
 	"sync"
 
@@ -240,42 +241,60 @@ func (tp *TXPool) CleanCompletedTransactionList(txs []*types.Transaction, height
 	ShowTraceLog("clean txes: total %d, cleaned %d, remains %d in TxPool", txsNum, cleaned, len(tp.validTxMap))
 }
 
-func (tp *TXPool) selectSortEIP155WithLock(eiptxs []Transactions) []*VerifiedTx {
+func selectSortEIP155(eiptxs []Transactions, entries map[common.Uint256]*VerifiedTx) []*VerifiedTx {
 	idx := make([]int, len(eiptxs))
+	candidates := make(eipSortHeap, 0, len(eiptxs))
 	total := 0
-	for _, eips := range eiptxs {
-		total += len(eips)
-	}
-	count := 0
-	ret := make([]*VerifiedTx, 0, total)
-
-	for count < total {
-		roundMaxGasIdx := 0
-		var roundMaxGas uint64
-
-		for i, curIdx := range idx {
-			if curIdx >= len(eiptxs[i]) {
-				continue
-			}
-
-			if eiptxs[i][curIdx].GasPrice >= roundMaxGas {
-				roundMaxGasIdx = i
-				roundMaxGas = eiptxs[i][curIdx].GasPrice
-			}
+	for source, txs := range eiptxs {
+		total += len(txs)
+		if len(txs) > 0 {
+			heap.Push(&candidates, eipSortItem{source: source, tx: txs[0]})
 		}
-
-		vtxn := tp.validTxMap[eiptxs[roundMaxGasIdx][idx[roundMaxGasIdx]].Hash()]
+	}
+	ret := make([]*VerifiedTx, 0, total)
+	for candidates.Len() > 0 {
+		item := heap.Pop(&candidates).(eipSortItem)
+		vtxn := entries[item.tx.Hash()]
 		if vtxn != nil {
 			ret = append(ret, vtxn)
 		} else {
-			log.Errorf("eip tx %s not in tx list, impossible!", eiptxs[roundMaxGasIdx][idx[roundMaxGasIdx]].Hash().ToHexString())
+			log.Errorf("eip tx %s not in tx list, impossible!", item.tx.Hash().ToHexString())
 		}
-
-		idx[roundMaxGasIdx]++
-		count++
+		idx[item.source]++
+		if idx[item.source] < len(eiptxs[item.source]) {
+			heap.Push(&candidates, eipSortItem{
+				source: item.source,
+				tx:     eiptxs[item.source][idx[item.source]],
+			})
+		}
 	}
 
 	return ret
+}
+
+type eipSortItem struct {
+	source int
+	tx     *types.Transaction
+}
+
+type eipSortHeap []eipSortItem
+
+func (h eipSortHeap) Len() int { return len(h) }
+func (h eipSortHeap) Less(i, j int) bool {
+	if h[i].tx.GasPrice == h[j].tx.GasPrice {
+		return h[i].source > h[j].source
+	}
+	return h[i].tx.GasPrice > h[j].tx.GasPrice
+}
+func (h eipSortHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *eipSortHeap) Push(value interface{}) {
+	*h = append(*h, value.(eipSortItem))
+}
+func (h *eipSortHeap) Pop() interface{} {
+	old := *h
+	last := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return last
 }
 
 // gets the transaction lists from the pool for the consensus,
@@ -294,7 +313,14 @@ func (tp *TXPool) GetTxPool(byCount bool, height uint32) ([]*VerifiedTx, []*type
 		}
 		eiplst = append(eiplst, curEipTxs)
 	}
-	eipTxs := tp.selectSortEIP155WithLock(eiplst)
+	eipEntries := make(map[common.Uint256]*VerifiedTx)
+	for _, txs := range eiplst {
+		for _, tx := range txs {
+			if entry := tp.validTxMap[tx.Hash()]; entry != nil {
+				eipEntries[tx.Hash()] = entry
+			}
+		}
+	}
 
 	orderByFeeList := make([]*VerifiedTx, 0, len(tp.validTxMap))
 	for _, txEntry := range tp.validTxMap {
@@ -304,6 +330,7 @@ func (tp *TXPool) GetTxPool(byCount bool, height uint32) ([]*VerifiedTx, []*type
 	}
 
 	tp.RUnlock()
+	eipTxs := selectSortEIP155(eiplst, eipEntries)
 	//this make EIP155 > other tx type
 	//for EIP155 case:
 	//if payer is same , order by nonce 0,1,2...
