@@ -517,7 +517,7 @@ func (api *EthereumAPI) GetTransactionByBlockHashAndIndex(hash common.Hash, idx 
 	header := block.Header
 	blockHash := header.Hash()
 	txs := block.Transactions
-	if len(txs) >= int(idx) {
+	if uint64(idx) >= uint64(len(txs)) {
 		return nil, nil
 	}
 	tx := txs[idx]
@@ -543,7 +543,7 @@ func (api *EthereumAPI) GetTransactionByBlockNumberAndIndex(blockNum types2.Bloc
 	header := block.Header
 	blockHash := header.Hash()
 	txs := block.Transactions
-	if len(txs) >= int(idx) {
+	if uint64(idx) >= uint64(len(txs)) {
 		return nil, nil
 	}
 	tx := txs[idx]
