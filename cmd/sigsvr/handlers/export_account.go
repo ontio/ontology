@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
+	"os"
 	"strings"
 	"time"
 
@@ -88,9 +89,14 @@ func ExportAccount(req *clisvrcom.CliRpcRequest, resp *clisvrcom.CliRpcResponse)
 	}
 
 	walletFile := fmt.Sprintf("%s/wallet_%s.dat", strings.TrimRight(walletPath, "/"), time.Now().Format("2006_01_02_15_04_05"))
-	err = ioutil.WriteFile(walletFile, data, 0666)
+	err = ioutil.WriteFile(walletFile, data, 0600)
 	if err != nil {
 		log.Errorf("ExportAccount Qid:%s write file:%s error:%s", req.Qid, walletFile, err)
+		resp.ErrorCode = clisvrcom.CLIERR_INTERNAL_ERR
+		return
+	}
+	if err = os.Chmod(walletFile, 0600); err != nil {
+		log.Errorf("ExportAccount Qid:%s chmod file:%s error:%s", req.Qid, walletFile, err)
 		resp.ErrorCode = clisvrcom.CLIERR_INTERNAL_ERR
 		return
 	}
