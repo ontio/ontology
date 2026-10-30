@@ -33,6 +33,8 @@ import (
 	"github.com/ontio/ontology/p2pserver/message/types"
 )
 
+const p2pReadTimeout = 10 * time.Second
+
 // Link used to establish
 type Link struct {
 	id   common.PeerId
@@ -96,6 +98,10 @@ func (this *Link) Rx() {
 	reader := bufio.NewReaderSize(conn, common.MAX_BUF_LEN)
 
 	for {
+		if err := conn.SetReadDeadline(time.Now().Add(p2pReadTimeout)); err != nil {
+			log.Infof("[p2p]set read deadline for %s error:%s", this.GetAddr(), err)
+			break
+		}
 		msg, payloadSize, err := types.ReadMessage(reader)
 		if err != nil {
 			log.Infof("[p2p]error read from %s :%s", this.GetAddr(), err.Error())
