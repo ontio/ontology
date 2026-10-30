@@ -22,6 +22,9 @@ import (
 	"testing"
 
 	"github.com/ontio/ontology-crypto/keypair"
+	"github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/constants"
+	"github.com/ontio/ontology/vm/neovm"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -56,4 +59,15 @@ func TestGetProgramInfo(t *testing.T) {
 	info2, err := GetProgramInfo(prog)
 	assert.Nil(t, err)
 	assert.Equal(t, progInfo, info2)
+}
+
+func TestGetProgramInfoRejectsExcessiveThresholdBeforeDecoding(t *testing.T) {
+	sink := common.NewZeroCopySink(nil)
+	builder := ProgramBuilder{sink: sink}
+	builder.PushNum(constants.MULTI_SIG_MAX_PUBKEY_SIZE + 1)
+	builder.PushOpCode(neovm.CHECKMULTISIG)
+
+	if _, err := GetProgramInfo(builder.Finish()); err == nil {
+		t.Fatal("excessive multi-signature threshold must be rejected")
+	}
 }

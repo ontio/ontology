@@ -285,6 +285,9 @@ func GetProgramInfo(program []byte) (ProgramInfo, error) {
 		if err != nil {
 			return info, err
 		}
+		if m < 1 || m > constants.MULTI_SIG_MAX_PUBKEY_SIZE {
+			return info, errors.New("wrong multi-sig threshold")
+		}
 		for i := 0; i < int(m); i++ {
 			key, err := parser.ReadPubKey()
 			if err != nil {
