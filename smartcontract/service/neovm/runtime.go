@@ -33,6 +33,8 @@ import (
 	vmtypes "github.com/ontio/ontology/vm/neovm/types"
 )
 
+const MAX_RUNTIME_NOTIFICATIONS = 1024
+
 // HeaderGetNextConsensus put current block time to vm stack
 func RuntimeGetTime(service *NeoVmService, engine *vm.Executor) error {
 	return engine.EvalStack.PushInt64(int64(service.Time))
@@ -144,6 +146,9 @@ func RuntimeVerifyMutiSig(service *NeoVmService, engine *vm.Executor) error {
 
 // RuntimeNotify put smart contract execute event notify to notifications
 func RuntimeNotify(service *NeoVmService, engine *vm.Executor) error {
+	if len(service.Notifications) >= MAX_RUNTIME_NOTIFICATIONS {
+		return fmt.Errorf("runtime notify count exceeds maximum %d", MAX_RUNTIME_NOTIFICATIONS)
+	}
 	item, err := engine.EvalStack.Pop()
 	if err != nil {
 		return err
