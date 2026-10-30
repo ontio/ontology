@@ -231,6 +231,10 @@ func (s *TXPoolServer) startTxVerify(tx *txtypes.Transaction, sender tc.SenderTy
 	pt := s.setPendingTx(tx, sender, txResultCh)
 	if pt == nil {
 		replyTxResult(txResultCh, tx.Hash(), errors.ErrDuplicateInput, "duplicated transaction input detected")
+		select {
+		case s.slots <- struct{}{}:
+		default:
+		}
 		return false
 	}
 
