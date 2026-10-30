@@ -452,6 +452,10 @@ func initNodeInfo(ctx *cli.Context, p2pSvr *p2pserver.P2PServer) {
 	if ctx.Bool(utils.GetFlagName(utils.EnableTestModeFlag)) || config.DefConfig.P2PNode.HttpInfoPort == 0 {
 		return
 	}
+	if p2pSvr == nil {
+		log.Warn("node info service is disabled because P2P service is not running")
+		return
+	}
 	go nodeinfo.StartServer(p2pSvr.GetNetwork())
 
 	log.Infof("Nodeinfo init success")
