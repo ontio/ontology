@@ -35,13 +35,13 @@ import (
 	common2 "github.com/ontio/ontology/txnpool/common"
 )
 
-//P2PServer control all network activities
+// P2PServer control all network activities
 type P2PServer struct {
 	network *netserver.NetServer
 	db      *ledger.Ledger
 }
 
-//NewServer return a new p2pserver according to the pubkey
+// NewServer return a new p2pserver according to the pubkey
 func NewServer(acct *account.Account, txpool common2.TxPoolService) (*P2PServer, error) {
 	db := ledger.DefLedger
 	var rsv []string
@@ -71,12 +71,12 @@ func NewServer(acct *account.Account, txpool common2.TxPoolService) (*P2PServer,
 	return p, nil
 }
 
-//Start create all services
+// Start create all services
 func (self *P2PServer) Start() error {
 	return self.network.Start()
 }
 
-//Stop halt all service by send signal to channels
+// Stop halt all service by send signal to channels
 func (self *P2PServer) Stop() {
 	self.network.Stop()
 }
@@ -86,7 +86,7 @@ func (self *P2PServer) GetNetwork() p2p.P2P {
 	return self.network
 }
 
-//WaitForPeersStart check whether enough peer linked in loop
+// WaitForPeersStart check whether enough peer linked in loop
 func (self *P2PServer) WaitForPeersStart() {
 	periodTime := config.DEFAULT_GEN_BLOCK_TIME / common.UPDATE_RATE_PER_BLOCK
 	for {
@@ -99,7 +99,7 @@ func (self *P2PServer) WaitForPeersStart() {
 	}
 }
 
-//reachMinConnection return whether net layer have enough link under different config
+// reachMinConnection return whether net layer have enough link under different config
 func (self *P2PServer) reachMinConnection() bool {
 	if !config.DefConfig.Consensus.EnableConsensus {
 		//just sync
@@ -107,11 +107,10 @@ func (self *P2PServer) reachMinConnection() bool {
 	}
 	consensusType := strings.ToLower(config.DefConfig.Genesis.ConsensusType)
 	if consensusType == "" {
-		consensusType = "dbft"
+		consensusType = "vbft"
 	}
-	var minCount uint32 = config.DBFT_MIN_NODE_NUM
+	var minCount uint32 = config.VBFT_MIN_NODE_NUM
 	switch consensusType {
-	case "dbft":
 	case "solo":
 		minCount = config.SOLO_MIN_NODE_NUM
 	case "vbft":

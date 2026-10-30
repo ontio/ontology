@@ -48,11 +48,9 @@ const (
 	DEFAULT_WALLET_FILE_NAME = "./wallet.dat"
 	MIN_GEN_BLOCK_TIME       = 2
 	DEFAULT_GEN_BLOCK_TIME   = 6
-	DBFT_MIN_NODE_NUM        = 4 //min node number of dbft consensus
 	SOLO_MIN_NODE_NUM        = 1 //min node number of solo consensus
 	VBFT_MIN_NODE_NUM        = 4 //min node number of vbft consensus
 
-	CONSENSUS_TYPE_DBFT = "dbft"
 	CONSENSUS_TYPE_SOLO = "solo"
 	CONSENSUS_TYPE_VBFT = "vbft"
 
@@ -419,7 +417,6 @@ var PolarisConfig = &GenesisConfig{
 			},
 		},
 	},
-	DBFT: &DBFTConfig{},
 	SOLO: &SOLOConfig{},
 }
 
@@ -482,7 +479,6 @@ var MainNetConfig = &GenesisConfig{
 			},
 		},
 	},
-	DBFT: &DBFTConfig{},
 	SOLO: &SOLOConfig{},
 }
 
@@ -492,16 +488,14 @@ type GenesisConfig struct {
 	SeedList      []string
 	ConsensusType string
 	VBFT          *VBFTConfig
-	DBFT          *DBFTConfig
 	SOLO          *SOLOConfig
 }
 
 func NewGenesisConfig() *GenesisConfig {
 	return &GenesisConfig{
 		SeedList:      make([]string, 0),
-		ConsensusType: CONSENSUS_TYPE_DBFT,
+		ConsensusType: CONSENSUS_TYPE_VBFT,
 		VBFT:          &VBFTConfig{},
-		DBFT:          &DBFTConfig{},
 		SOLO:          &SOLOConfig{},
 	}
 }
@@ -684,11 +678,6 @@ func (this *VBFTPeerStakeInfo) Deserialization(source *common.ZeroCopySource) er
 	return nil
 }
 
-type DBFTConfig struct {
-	GenBlockTime uint
-	Bookkeepers  []string
-}
-
 type SOLOConfig struct {
 	GenBlockTime uint
 	Bookkeepers  []string
@@ -837,8 +826,6 @@ func (this *OntologyConfig) GetBookkeepers() ([]keypair.PublicKey, error) {
 		for _, peer := range this.Genesis.VBFT.Peers {
 			bookKeepers = append(bookKeepers, peer.PeerPubkey)
 		}
-	case CONSENSUS_TYPE_DBFT:
-		bookKeepers = this.Genesis.DBFT.Bookkeepers
 	case CONSENSUS_TYPE_SOLO:
 		bookKeepers = this.Genesis.SOLO.Bookkeepers
 	default:
@@ -889,8 +876,6 @@ func (this *OntologyConfig) getDefNetworkIDFromGenesisConfig(genCfg *GenesisConf
 	switch this.Genesis.ConsensusType {
 	case CONSENSUS_TYPE_VBFT:
 		configData, err = json.Marshal(genCfg.VBFT)
-	case CONSENSUS_TYPE_DBFT:
-		configData, err = json.Marshal(genCfg.DBFT)
 	case CONSENSUS_TYPE_SOLO:
 		return NETWORK_ID_SOLO_NET, nil
 	default:

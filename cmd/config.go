@@ -112,13 +112,6 @@ func setGenesis(ctx *cli.Context, cfg *config.OntologyConfig) error {
 	log.Infof("Load genesis config:%s", genesisFile)
 
 	switch cfg.Genesis.ConsensusType {
-	case config.CONSENSUS_TYPE_DBFT:
-		if len(cfg.Genesis.DBFT.Bookkeepers) < config.DBFT_MIN_NODE_NUM {
-			return fmt.Errorf("DBFT consensus at least need %d bookkeepers in config", config.DBFT_MIN_NODE_NUM)
-		}
-		if cfg.Genesis.DBFT.GenBlockTime <= 0 {
-			cfg.Genesis.DBFT.GenBlockTime = config.DEFAULT_GEN_BLOCK_TIME
-		}
 	case config.CONSENSUS_TYPE_VBFT:
 		err = governance.CheckVBFTConfig(cfg.Genesis.VBFT)
 		if err != nil {

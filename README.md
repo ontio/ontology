@@ -23,7 +23,6 @@ New features are still being rapidly developed, therefore the master branch may 
 - Multiple encryption algorithms supported
 - Highly optimized transaction processing speed
 - P2P link layer encryption (optional module)
-- Multiple consensus algorithms supported (VBFT/DBFT/RBFT/SBFT/PoW)
 - Quick block generation time (1-30 seconds)
 
 
