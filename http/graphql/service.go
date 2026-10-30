@@ -19,6 +19,7 @@
 package graphql
 
 import (
+	"fmt"
 	"net"
 	"net/http"
 	"strconv"
@@ -84,6 +85,10 @@ type deployCodePayload struct {
 	Desc    string
 }
 
+type eip155Payload struct {
+	Code string
+}
+
 type TxPayload struct {
 	pl interface{}
 }
@@ -104,15 +109,17 @@ func (self *TxPayload) Code() string {
 		return pd.Code
 	case *deployCodePayload:
 		return pd.Code
+	case *eip155Payload:
+		return pd.Code
 	default:
-		panic("unreachable")
+		return ""
 	}
 }
 
-func NewTxPayload(pl types.Payload) *TxPayload {
+func NewTxPayload(pl types.Payload) (*TxPayload, error) {
 	switch val := pl.(type) {
 	case *payload.InvokeCode:
-		return &TxPayload{pl: &invokeCodePayload{Code: common.ToHexString(val.Code)}}
+		return &TxPayload{pl: &invokeCodePayload{Code: common.ToHexString(val.Code)}}, nil
 	case *payload.DeployCode:
 		vmty := "Neo"
 		if val.VmType() == payload.WASMVM_TYPE {
@@ -127,14 +134,23 @@ func NewTxPayload(pl types.Payload) *TxPayload {
 			Email:   val.Email,
 			Desc:    val.Description,
 		}
-		return &TxPayload{pl: dp}
+		return &TxPayload{pl: dp}, nil
+	case *payload.EIP155Code:
+		return &TxPayload{pl: &eip155Payload{Code: common.ToHexString(common.SerializeToBytes(val))}}, nil
 	default:
 		panic("unreachable")
 	}
 }
 
-func NewTransaction(tx *types.Transaction, height uint32) *transaction {
+func NewTransaction(tx *types.Transaction, height uint32) (*transaction, error) {
+	if tx == nil {
+		return nil, fmt.Errorf("transaction is nil")
+	}
 	ty := convTxType(tx)
+	txPayload, err := NewTxPayload(tx.Payload)
+	if err != nil {
+		return nil, err
+	}
 	var sigs []*Sig
 	for _, sig := range tx.Sigs {
 		var sigdata []string
@@ -159,23 +175,30 @@ func NewTransaction(tx *types.Transaction, height uint32) *transaction {
 		GasPrice: Uint32(tx.GasPrice),
 		GasLimit: Uint32(tx.GasLimit),
 		Payer:    Addr{tx.Payer},
-		Payload:  NewTxPayload(tx.Payload),
+		Payload:  txPayload,
 		Sigs:     sigs,
 		Height:   Uint32(height),
 	}
 
-	return t
+	return t, nil
 }
 
-func NewBlock(b *types.Block) *block {
+func NewBlock(b *types.Block) (*block, error) {
+	if b == nil || b.Header == nil {
+		return nil, fmt.Errorf("block not found")
+	}
 	var txs []*transaction
 	for _, tx := range b.Transactions {
-		txs = append(txs, NewTransaction(tx, b.Header.Height))
+		converted, err := NewTransaction(tx, b.Header.Height)
+		if err != nil {
+			return nil, err
+		}
+		txs = append(txs, converted)
 	}
 	return &block{
 		Header:       NewHeader(b.Header),
 		Transactions: txs,
-	}
+	}, nil
 }
 
 func NewHeader(h *types.Header) *header {
@@ -211,7 +234,7 @@ func (self *resolver) GetBlockByHeight(args struct{ Height Uint32 }) (*block, er
 		return nil, err
 	}
 
-	return NewBlock(b), nil
+	return NewBlock(b)
 }
 
 func (self *resolver) GetBlockByHash(args struct{ Hash H256 }) (*block, error) {
@@ -220,7 +243,7 @@ func (self *resolver) GetBlockByHash(args struct{ Hash H256 }) (*block, error) {
 		return nil, err
 	}
 
-	return NewBlock(b), nil
+	return NewBlock(b)
 }
 
 func (self *resolver) GetBlockHash(args struct{ Height Uint32 }) H256 {
@@ -239,15 +262,21 @@ const INVOKE_NEO TxType = "INVOKE_NEO"
 const INVOKE_WASM TxType = "INVOKE_WASM"
 const DEPLOY_NEO TxType = "DEPLOY_NEO"
 const DEPLOY_WASM TxType = "DEPLOY_WASM"
+const EIP155 TxType = "EIP155"
 
 func convTxType(tx *types.Transaction) TxType {
 	switch pl := tx.Payload.(type) {
 	case *payload.InvokeCode:
-		if tx.TxType == types.InvokeNeo {
+		switch tx.TxType {
+		case types.InvokeNeo:
 			return INVOKE_NEO
-		} else {
+		case types.InvokeWasm:
 			return INVOKE_WASM
+		default:
+			panic("unreachable")
 		}
+	case *payload.EIP155Code:
+		return EIP155
 	case *payload.DeployCode:
 		switch pl.VmType() {
 		case payload.NEOVM_TYPE:
@@ -287,7 +316,10 @@ func (self *resolver) GetTx(args struct{ Hash H256 }) (*transaction, error) {
 		return nil, err
 	}
 
-	return NewTransaction(tx, height), nil
+	if tx == nil {
+		return nil, fmt.Errorf("transaction not found")
+	}
+	return NewTransaction(tx, height)
 }
 
 func (self *resolver) GetBalance(args struct{ Addr Addr }) (*balance, error) {
@@ -314,7 +346,11 @@ func StartServer(cfg *config.GraphQLConfig) {
 		w.Write(page)
 	}))
 
-	serverMut.Handle("/query", &relay.Handler{Schema: ontSchema})
+	queryHandler := &relay.Handler{Schema: ontSchema}
+	serverMut.Handle("/query", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		queryHandler.ServeHTTP(w, r)
+	}))
 
 	server := httpserver.New(serverMut)
 	listener, err := net.Listen("tcp", ":"+strconv.Itoa(int(cfg.GraphQLPort)))
