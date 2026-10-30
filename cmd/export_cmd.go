@@ -26,7 +26,9 @@ import (
 
 	"github.com/gosuri/uiprogress"
 	"github.com/ontio/ontology/cmd/utils"
+	"github.com/ontio/ontology/common"
 	"github.com/ontio/ontology/common/serialization"
+	"github.com/ontio/ontology/core/ledger"
 	"github.com/urfave/cli"
 )
 
@@ -150,6 +152,17 @@ func exportBlocks(ctx *cli.Context) error {
 			if err != nil {
 				return fmt.Errorf("write block data height:%d error:%s", i, err)
 			}
+		}
+		stateMerkleRoot, err := ledger.DefLedger.GetStateMerkleRoot(i)
+		if err != nil {
+			return fmt.Errorf("GetStateMerkleRoot:%d error:%s", i, err)
+		}
+		n, err := fWriter.Write(stateMerkleRoot[:])
+		if err != nil {
+			return fmt.Errorf("write state merkle root height:%d error:%s", i, err)
+		}
+		if n != common.UINT256_SIZE {
+			return fmt.Errorf("write state merkle root height:%d short write:%d", i, n)
 		}
 
 		if sleepTime > 0 {

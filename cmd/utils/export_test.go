@@ -19,11 +19,34 @@
 package utils
 
 import (
+	"bytes"
 	cryptorand "crypto/rand"
 	"testing"
 
 	p2pcommon "github.com/ontio/ontology/p2pserver/common"
 )
+
+func TestExportBlockMetadataVersion(t *testing.T) {
+	metadata := NewExportBlockMetadata()
+	metadata.StartBlockHeight = 10
+	metadata.EndBlockHeight = 20
+
+	var encoded bytes.Buffer
+	if err := metadata.Serialize(&encoded); err != nil {
+		t.Fatal(err)
+	}
+
+	var decoded ExportBlockMetadata
+	if err := decoded.Deserialize(bytes.NewReader(encoded.Bytes())); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Version != 2 {
+		t.Fatalf("unexpected export metadata version: %d", decoded.Version)
+	}
+	if decoded.StartBlockHeight != 10 || decoded.EndBlockHeight != 20 {
+		t.Fatalf("unexpected height range: %d-%d", decoded.StartBlockHeight, decoded.EndBlockHeight)
+	}
+}
 
 func TestZLibDecompressRejectsOversizedOutput(t *testing.T) {
 	payload := make([]byte, p2pcommon.MAX_MSG_LEN+1)

@@ -164,6 +164,11 @@ func importBlocks(ctx *cli.Context) error {
 				return fmt.Errorf("read cross chain message height:%d error:%s", i, err)
 			}
 		}
+		var stateMerkleRoot common.Uint256
+		_, err = io.ReadFull(fReader, stateMerkleRoot[:])
+		if err != nil {
+			return fmt.Errorf("read state merkle root height:%d error:%s", i, err)
+		}
 		if i <= currBlockHeight {
 			continue
 		}
@@ -175,11 +180,6 @@ func importBlocks(ctx *cli.Context) error {
 		if err != nil {
 			return fmt.Errorf("block height:%d deserialize error:%s", i, err)
 		}
-		execResult, err := ledger.DefLedger.ExecuteBlock(block)
-		if err != nil {
-			return fmt.Errorf("block height:%d ExecuteBlock error:%s", i, err)
-		}
-
 		var crossChainMsg *types.CrossChainMsg
 		if crossMsgSize != 0 {
 			crossChainMsg = new(types.CrossChainMsg)
@@ -191,9 +191,9 @@ func importBlocks(ctx *cli.Context) error {
 				return fmt.Errorf("block height:%d decompress error:%s", i, err)
 			}
 		}
-		err = ledger.DefLedger.SubmitBlock(block, crossChainMsg, execResult)
+		err = ledger.DefLedger.AddBlock(block, crossChainMsg, stateMerkleRoot)
 		if err != nil {
-			return fmt.Errorf("SubmitBlock block height:%d error:%s", i, err)
+			return fmt.Errorf("AddBlock block height:%d error:%s", i, err)
 		}
 		bar.Incr()
 	}
