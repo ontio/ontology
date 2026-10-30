@@ -331,9 +331,13 @@ func (tp *TXPool) GetTxPool(byCount bool, height uint32) ([]*VerifiedTx, []*type
 	for _, tx := range oldTxList {
 		delete(tp.validTxMap, tx.Hash())
 		if tx.IsEipTx() {
-			removed := tp.eipTxPool[tx.Payer].Remove(uint64(tx.Nonce))
-			if !removed {
-				log.Errorf("transaction not in eip pool: %s, impossible", tx.Hash().ToHexString())
+			list := tp.eipTxPool[tx.Payer]
+			if list == nil {
+				continue
+			}
+			current := list.Get(uint64(tx.Nonce))
+			if current != nil && current.Hash() == tx.Hash() {
+				list.Remove(uint64(tx.Nonce))
 			}
 		}
 
@@ -433,7 +437,13 @@ func (tp *TXPool) RemoveTxsBelowGasPrice(gasPrice uint64) {
 		if tx.GasPrice < gasPrice {
 			delete(tp.validTxMap, tx.Hash())
 			if tx.IsEipTx() {
-				tp.eipTxPool[tx.Payer].Remove(uint64(tx.Nonce))
+				list := tp.eipTxPool[tx.Payer]
+				if list != nil {
+					current := list.Get(uint64(tx.Nonce))
+					if current != nil && current.Hash() == tx.Hash() {
+						list.Remove(uint64(tx.Nonce))
+					}
+				}
 			}
 			ShowTraceLog("tx %s cleaned because of lower gas: %d, want: %d", tx.Hash().ToHexString(), txEntry.Tx.GasPrice, gasPrice)
 		}
