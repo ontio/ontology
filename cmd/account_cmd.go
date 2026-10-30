@@ -170,7 +170,14 @@ func accountCreate(ctx *cli.Context) error {
 	optionFile := checkFileName(ctx)
 	optionNumber := checkNumber(ctx)
 	optionLabel := checkLabel(ctx)
-	pass, _ := password.GetConfirmedPassword()
+	pass, err := password.GetConfirmedPassword()
+	if err != nil {
+		return fmt.Errorf("error reading password: %s", err)
+	}
+	defer common.ClearPasswd(pass)
+	if len(pass) == 0 {
+		return fmt.Errorf("password cannot be empty")
+	}
 	keyType := keyTypeMap[optionType].code
 	curve := curveMap[optionCurve].code
 	scheme := schemeMap[optionScheme].code
@@ -178,7 +185,6 @@ func accountCreate(ctx *cli.Context) error {
 	if err != nil {
 		return fmt.Errorf("error opening wallet: %s", err)
 	}
-	defer common.ClearPasswd(pass)
 	if ctx.Bool(utils.IdentityFlag.Name) {
 		// create ONT ID
 		wd := wallet.GetWalletData()
@@ -270,7 +276,7 @@ func accountList(ctx *cli.Context) error {
 	return nil
 }
 
-//set signature scheme for an account
+// set signature scheme for an account
 func accountSet(ctx *cli.Context) error {
 	if ctx.NArg() < 1 {
 		PrintErrorMsg("Missing account argument.")
@@ -360,7 +366,7 @@ func accountSet(ctx *cli.Context) error {
 	return nil
 }
 
-//delete an account by index from 'list'
+// delete an account by index from 'list'
 func accountDelete(ctx *cli.Context) error {
 	if ctx.NArg() < 1 {
 		PrintErrorMsg("Missing account argument.")

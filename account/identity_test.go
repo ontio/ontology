@@ -21,6 +21,8 @@ package account
 import (
 	"encoding/hex"
 	"testing"
+
+	"github.com/ontio/ontology-crypto/keypair"
 )
 
 var id = "did:ont:TSS6S4Xhzt5wtvRBTm4y3QCTRqB4BnU7vT"
@@ -56,5 +58,11 @@ func TestVerify(t *testing.T) {
 		if VerifyID(v) {
 			t.Error("error: passed")
 		}
+	}
+}
+
+func TestNewIdentityRejectsEmptyPassword(t *testing.T) {
+	if _, err := NewIdentity("test", keypair.KeyType(keypair.P256), nil, nil); err == nil {
+		t.Fatal("empty password must be rejected")
 	}
 }

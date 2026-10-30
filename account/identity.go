@@ -114,6 +114,9 @@ type Controller struct {
 }
 
 func NewIdentity(label string, keyType keypair.KeyType, param interface{}, password []byte) (*Identity, error) {
+	if len(password) == 0 {
+		return nil, fmt.Errorf("password cannot be empty")
+	}
 	id, err := GenerateID()
 	if err != nil {
 		return nil, err
