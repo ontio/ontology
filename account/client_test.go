@@ -303,6 +303,12 @@ func TestImportAccount(t *testing.T) {
 		t.Errorf("TestImportAccount GetAccountMetadataByAddress:%s return nil", acc1.Address.ToBase58())
 		return
 	}
+	tampered := *accMetadata
+	tampered.Address = "invalid"
+	if err := testWallet.ImportAccount(&tampered); err == nil {
+		t.Error("ImportAccount accepted mismatched address and public key")
+		return
+	}
 	err = testWallet.ImportAccount(accMetadata)
 	if err != nil {
 		t.Errorf("TestImportAccount ImportAccount error:%s", err)

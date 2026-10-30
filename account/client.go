@@ -32,7 +32,7 @@ import (
 	"github.com/ontio/ontology/core/types"
 )
 
-//Client of wallet
+// Client of wallet
 type Client interface {
 	//NewAccount create a new account.
 	NewAccount(label string, typeCode keypair.KeyType, curveCode byte, sigScheme s.SignatureScheme, passwd []byte) (*Account, error)
@@ -176,6 +176,9 @@ func (this *ClientImpl) addAccountData(accData *AccountData) error {
 	}
 	this.lock.Lock()
 	defer this.lock.Unlock()
+	if _, ok := this.accAddrs[accData.Address]; ok {
+		return fmt.Errorf("duplicate address")
+	}
 	label := accData.Label
 	if label != "" {
 		_, ok := this.accLabels[label]
@@ -203,6 +206,22 @@ func (this *ClientImpl) addAccountData(accData *AccountData) error {
 }
 
 func (this *ClientImpl) ImportAccount(accMeta *AccountMetadata) error {
+	if accMeta == nil {
+		return fmt.Errorf("account metadata is nil")
+	}
+	pubKeyBytes, err := hex.DecodeString(accMeta.PubKey)
+	if err != nil {
+		return fmt.Errorf("invalid account public key: %s", err)
+	}
+	pubKey, err := keypair.DeserializePublicKey(pubKeyBytes)
+	if err != nil {
+		return fmt.Errorf("invalid account public key: %s", err)
+	}
+	metadataAddress := types.AddressFromPubKey(pubKey)
+	if metadataAddress.ToBase58() != accMeta.Address {
+		return fmt.Errorf("account address does not match public key")
+	}
+
 	accData := &AccountData{}
 	accData.Label = accMeta.Label
 	accData.PubKey = accMeta.PubKey
@@ -246,7 +265,7 @@ func (this *ClientImpl) GetAccountByLabel(label string, passwd []byte) (*Account
 	return this.getAccount(accData, passwd)
 }
 
-//Index start from 1
+// Index start from 1
 func (this *ClientImpl) GetAccountByIndex(index int, passwd []byte) (*Account, error) {
 	this.lock.RLock()
 	defer this.lock.RUnlock()
@@ -289,7 +308,7 @@ func (this *ClientImpl) GetAccountMetadataByLabel(label string) *AccountMetadata
 	return this.getAccountMetadata(accData)
 }
 
-//Index start from 1
+// Index start from 1
 func (this *ClientImpl) GetAccountMetadataByIndex(index int) *AccountMetadata {
 	this.lock.RLock()
 	defer this.lock.RUnlock()
@@ -316,6 +335,9 @@ func (this *ClientImpl) getAccount(accData *AccountData, passwd []byte) (*Accoun
 	}
 	publicKey := privateKey.Public()
 	addr := types.AddressFromPubKey(publicKey)
+	if addr.ToBase58() != accData.Address {
+		return nil, fmt.Errorf("account address does not match private key")
+	}
 	scheme, err := s.GetScheme(accData.SigSch)
 	if err != nil {
 		return nil, fmt.Errorf("signature scheme error: %s", err)
