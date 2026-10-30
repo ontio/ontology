@@ -180,8 +180,6 @@ func makeEmptyMessage(cmdType string) Message {
 		return &HeadersReq{}
 	case common.HEADERS_TYPE:
 		return &BlkHeader{}
-	case common.INV_TYPE:
-		return &Inv{}
 	case common.GET_DATA_TYPE:
 		return &DataReq{}
 	case common.BLOCK_TYPE:

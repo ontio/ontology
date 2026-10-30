@@ -170,8 +170,6 @@ func (self *MsgHandler) HandlePeerMessage(ctx *p2p.Context, msg msgTypes.Message
 		self.discovery.AddrHandle(ctx, m)
 	case *msgTypes.DataReq:
 		DataReqHandle(ctx, m)
-	case *msgTypes.Inv:
-		InvHandle(ctx, m)
 	case *msgTypes.SubnetMembersRequest:
 		self.subnet.OnMembersRequest(ctx, m)
 	case *msgTypes.SubnetMembers:
@@ -324,71 +322,6 @@ func DataReqHandle(ctx *p2p.Context, dataReq *msgTypes.DataReq) {
 	}
 }
 
-// InvHandle handles the inventory message(block,
-// transaction and consensus) from peer.
-func InvHandle(ctx *p2p.Context, inv *msgTypes.Inv) {
-	remotePeer := ctx.Sender()
-	if len(inv.P.Blk) == 0 {
-		log.Debug("[p2p]empty inv payload in InvHandle")
-		return
-	}
-	var id common.Uint256
-	str := inv.P.Blk[0].ToHexString()
-	log.Debugf("[p2p]the inv type: 0x%x block len: %d, %s\n",
-		inv.P.InvType, len(inv.P.Blk), str)
-
-	invType := common.InventoryType(inv.P.InvType)
-	switch invType {
-	case common.TRANSACTION:
-		log.Debug("[p2p]receive transaction message", id)
-		// TODO check the ID queue
-		id = inv.P.Blk[0]
-		trn, _, err := ledger.DefLedger.GetTransaction(id)
-		if trn == nil || err != nil {
-			msg := msgpack.NewTxnDataReq(id)
-			err = remotePeer.Send(msg)
-			if err != nil {
-				log.Warn(err)
-				return
-			}
-		}
-	case common.BLOCK:
-		log.Debug("[p2p]receive block message")
-		for _, id = range inv.P.Blk {
-			log.Debug("[p2p]receive inv-block message, hash is ", id)
-			// TODO check the ID queue
-			isContainBlock, err := ledger.DefLedger.IsContainBlock(id)
-			if err != nil {
-				log.Warn(err)
-				return
-			}
-			if !isContainBlock && msgTypes.LastInvHash != id {
-				msgTypes.LastInvHash = id
-				// send the block request
-				log.Infof("[p2p]inv request block hash: %x", id)
-				msg := msgpack.NewBlkDataReq(id)
-				err = remotePeer.Send(msg)
-				if err != nil {
-					log.Warn(err)
-					return
-				}
-			}
-		}
-	case common.CONSENSUS:
-		log.Debug("[p2p]receive consensus message")
-		id = inv.P.Blk[0]
-		msg := msgpack.NewConsensusDataReq(id)
-		err := remotePeer.Send(msg)
-		if err != nil {
-			log.Warn(err)
-			return
-		}
-	default:
-		log.Warn("[p2p]receive unknown inventory message")
-	}
-
-}
-
 // get blk hdrs from starthash to stophash
 func GetHeadersFromHash(startHash common.Uint256, stopHash common.Uint256) ([]*types.RawHeader, error) {
 	var count uint32 = 0
@@ -446,7 +379,6 @@ func GetHeadersFromHash(startHash common.Uint256, stopHash common.Uint256) ([]*t
 			}
 		}
 	}
-
 	var i uint32
 	for i = 1; i <= count; i++ {
 		hash := ledger.DefLedger.GetBlockHash(stopHeight + i)

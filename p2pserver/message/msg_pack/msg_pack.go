@@ -26,7 +26,7 @@ import (
 	mt "github.com/ontio/ontology/p2pserver/message/types"
 )
 
-//Peer address package
+// Peer address package
 func NewAddrs(nodeAddrs []msgCommon.PeerAddr) mt.Message {
 	log.Trace()
 	var addr mt.Addr
@@ -35,14 +35,14 @@ func NewAddrs(nodeAddrs []msgCommon.PeerAddr) mt.Message {
 	return &addr
 }
 
-//Peer address request package
+// Peer address request package
 func NewAddrReq() mt.Message {
 	log.Trace()
 	var msg mt.AddrReq
 	return &msg
 }
 
-///block package
+// /block package
 func NewBlock(bk *ct.Block, ccMsg *ct.CrossChainMsg, merkleRoot common.Uint256) mt.Message {
 	log.Trace()
 	var blk mt.Block
@@ -53,7 +53,7 @@ func NewBlock(bk *ct.Block, ccMsg *ct.CrossChainMsg, merkleRoot common.Uint256) 
 	return &blk
 }
 
-//blk hdr package
+// blk hdr package
 func NewHeaders(headers []*ct.RawHeader) mt.Message {
 	log.Trace()
 	var blkHdr mt.RawBlockHeader
@@ -62,7 +62,7 @@ func NewHeaders(headers []*ct.RawHeader) mt.Message {
 	return &blkHdr
 }
 
-//blk hdr req package
+// blk hdr req package
 func NewHeadersReq(curHdrHash common.Uint256) mt.Message {
 	log.Trace()
 	var h mt.HeadersReq
@@ -72,7 +72,7 @@ func NewHeadersReq(curHdrHash common.Uint256) mt.Message {
 	return &h
 }
 
-////Consensus info package
+// //Consensus info package
 func NewConsensus(cp *mt.ConsensusPayload) mt.Message {
 	log.Trace()
 	var cons mt.Consensus
@@ -81,26 +81,7 @@ func NewConsensus(cp *mt.ConsensusPayload) mt.Message {
 	return &cons
 }
 
-//InvPayload
-func NewInvPayload(invType common.InventoryType, msg []common.Uint256) *mt.InvPayload {
-	log.Trace()
-	return &mt.InvPayload{
-		InvType: invType,
-		Blk:     msg,
-	}
-}
-
-//Inv request package
-func NewInv(invPayload *mt.InvPayload) mt.Message {
-	log.Trace()
-	var inv mt.Inv
-	inv.P.Blk = invPayload.Blk
-	inv.P.InvType = invPayload.InvType
-
-	return &inv
-}
-
-//NotFound package
+// NotFound package
 func NewNotFound(hash common.Uint256) mt.Message {
 	log.Trace()
 	var notFound mt.NotFound
@@ -109,7 +90,7 @@ func NewNotFound(hash common.Uint256) mt.Message {
 	return &notFound
 }
 
-//ping msg package
+// ping msg package
 func NewPingMsg(height uint64) *mt.Ping {
 	log.Trace()
 	var ping mt.Ping
@@ -118,7 +99,7 @@ func NewPingMsg(height uint64) *mt.Ping {
 	return &ping
 }
 
-//pong msg package
+// pong msg package
 func NewPongMsg(height uint64) *mt.Pong {
 	log.Trace()
 	var pong mt.Pong
@@ -127,7 +108,7 @@ func NewPongMsg(height uint64) *mt.Pong {
 	return &pong
 }
 
-//Transaction package
+// Transaction package
 func NewTxn(txn *ct.Transaction) mt.Message {
 	log.Trace()
 	var trn mt.Trn
@@ -136,7 +117,7 @@ func NewTxn(txn *ct.Transaction) mt.Message {
 	return &trn
 }
 
-//transaction request package
+// transaction request package
 func NewTxnDataReq(hash common.Uint256) mt.Message {
 	log.Trace()
 	var dataReq mt.DataReq
@@ -146,7 +127,7 @@ func NewTxnDataReq(hash common.Uint256) mt.Message {
 	return &dataReq
 }
 
-//block request package
+// block request package
 func NewBlkDataReq(hash common.Uint256) mt.Message {
 	log.Trace()
 	var dataReq mt.DataReq
@@ -156,7 +137,7 @@ func NewBlkDataReq(hash common.Uint256) mt.Message {
 	return &dataReq
 }
 
-//consensus request package
+// consensus request package
 func NewConsensusDataReq(hash common.Uint256) mt.Message {
 	log.Trace()
 	var dataReq mt.DataReq
