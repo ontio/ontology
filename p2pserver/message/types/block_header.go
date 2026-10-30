@@ -27,6 +27,8 @@ import (
 	comm "github.com/ontio/ontology/p2pserver/common"
 )
 
+const MAX_HEADERS_PER_MESSAGE = 1024
+
 type BlkHeader struct {
 	BlkHdr []*ct.Header
 }
@@ -50,7 +52,7 @@ func (this *RawBlockHeader) CmdType() string {
 	return comm.HEADERS_TYPE
 }
 
-//Serialize message payload
+// Serialize message payload
 func (this BlkHeader) Serialization(sink *common.ZeroCopySink) {
 	sink.WriteUint32(uint32(len(this.BlkHdr)))
 
@@ -63,12 +65,15 @@ func (this *BlkHeader) CmdType() string {
 	return comm.HEADERS_TYPE
 }
 
-//Deserialize message payload
+// Deserialize message payload
 func (this *BlkHeader) Deserialization(source *common.ZeroCopySource) error {
 	var count uint32
 	count, eof := source.NextUint32()
 	if eof {
 		return io.ErrUnexpectedEOF
+	}
+	if count > MAX_HEADERS_PER_MESSAGE {
+		return fmt.Errorf("header count %d exceeds maximum %d", count, MAX_HEADERS_PER_MESSAGE)
 	}
 
 	for i := 0; i < int(count); i++ {
