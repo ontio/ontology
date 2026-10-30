@@ -156,7 +156,7 @@ func (self *StateMgr) run() {
 			case ForceSyncing:
 				if self.server.nonConsensusNode() {
 					// non-consensus node, block-syncer do the syncing
-					return
+					continue
 				}
 
 				self.setState(Syncing)
