@@ -335,7 +335,9 @@ func initConsensus(ctx *cli.Context, net p2p.P2P, txpoolSvr *proc.TXPoolServer, 
 	if err != nil {
 		return nil, fmt.Errorf("NewConsensusService %s error: %s", consensusType, err)
 	}
-	consensusService.Start()
+	if err := consensusService.Start(); err != nil {
+		return nil, fmt.Errorf("start consensus service %s error: %s", consensusType, err)
+	}
 
 	netreqactor.SetConsensusPid(consensusService.GetPID())
 	bactor.SetConsensusPid(consensusService.GetPID())

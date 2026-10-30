@@ -19,6 +19,8 @@
 package consensus
 
 import (
+	"fmt"
+
 	"github.com/ontio/ontology-eventbus/actor"
 	"github.com/ontio/ontology/account"
 	"github.com/ontio/ontology/common/log"
@@ -49,6 +51,8 @@ func NewConsensusService(consensusType string, account *account.Account, txpool 
 		consensus, err = solo.NewSoloService(account, txpool)
 	case CONSENSUS_VBFT:
 		consensus, err = vbft.NewVbftServer(account, txpool, p2p)
+	default:
+		return nil, fmt.Errorf("unsupported consensus type: %s", consensusType)
 	}
 	log.Infof("ConsensusType:%s", consensusType)
 	return consensus, err
