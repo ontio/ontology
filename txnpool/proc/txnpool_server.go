@@ -443,6 +443,7 @@ func (s *TXPoolServer) verifyBlock(req *tc.VerifyBlockReq, sender *actor.PID) {
 	if len(checkBlkResult.UnverifiedTxs) > 0 {
 		ch := make(chan *types.CheckResponse, len(checkBlkResult.UnverifiedTxs))
 		validator := stateless.NewValidatorPool(5)
+		defer validator.Stop()
 		for _, t := range checkBlkResult.UnverifiedTxs {
 			validator.SubmitVerifyTask(t, ch)
 		}
@@ -472,6 +473,7 @@ func (s *TXPoolServer) verifyBlock(req *tc.VerifyBlockReq, sender *actor.PID) {
 
 		ch := make(chan *types.CheckResponse, lenStateFul)
 		validator := stateful.NewValidatorPool(1)
+		defer validator.Stop()
 		for _, tx := range checkBlkResult.UnverifiedTxs {
 			validator.SubmitVerifyTask(tx, ch)
 		}

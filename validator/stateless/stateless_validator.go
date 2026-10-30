@@ -33,6 +33,10 @@ func NewValidatorPool(maxWorkers int) *ValidatorPool {
 	return &ValidatorPool{pool: workerpool.New(maxWorkers)}
 }
 
+func (self *ValidatorPool) Stop() {
+	self.pool.Stop()
+}
+
 func (self *ValidatorPool) SubmitVerifyTask(tx *types.Transaction, rspCh chan<- *vatypes.CheckResponse) {
 	task := func() {
 		errCode := validation.VerifyTransaction(tx, true)
