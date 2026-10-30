@@ -20,6 +20,8 @@ package utils
 import (
 	"fmt"
 	"testing"
+
+	"github.com/ontio/ontology/cmd/abi"
 )
 
 func TestParseNeovmFunc(t *testing.T) {
@@ -75,4 +77,19 @@ func TestParseNeovmFunc(t *testing.T) {
 		return
 	}
 	fmt.Printf("TestParseNeovmFunc %v\n", params)
+}
+
+func TestParseNeovmParamRejectsNilABIEntry(t *testing.T) {
+	if _, err := ParseNeovmParam([]string{"value"}, []*abi.NeovmContractParamsAbi{nil}); err == nil {
+		t.Fatal("nil ABI parameter must be rejected")
+	}
+	if _, err := ParseNeovmFunc(nil, nil); err == nil {
+		t.Fatal("nil function ABI must be rejected")
+	}
+}
+
+func TestConvertNeovmFuncNameHandlesUnicode(t *testing.T) {
+	if got := convertNeovmFuncName("Σet"); got != "σet" {
+		t.Fatalf("unexpected converted name: %q", got)
+	}
 }

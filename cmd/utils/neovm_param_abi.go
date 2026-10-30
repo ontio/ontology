@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/ontio/ontology/cmd/abi"
 )
@@ -37,6 +39,9 @@ func NewNeovmContractAbi(abiData []byte) (*abi.NeovmContractAbi, error) {
 }
 
 func ParseNeovmFunc(rawParams []string, funcAbi *abi.NeovmContractFunctionAbi) ([]interface{}, error) {
+	if funcAbi == nil {
+		return nil, fmt.Errorf("function abi is nil")
+	}
 	res := make([]interface{}, 0)
 	funcName := convertNeovmFuncName(funcAbi.Name)
 	res = append(res, funcName)
@@ -48,14 +53,13 @@ func ParseNeovmFunc(rawParams []string, funcAbi *abi.NeovmContractFunctionAbi) (
 	return res, nil
 }
 
-//Neovm func name in Camel-Case. For example: transfer, transferFrom
+// Neovm func name in Camel-Case. For example: transfer, transferFrom
 func convertNeovmFuncName(name string) string {
 	if name == "" {
 		return name
 	}
-	data := []byte(name)
-	data[0] = strings.ToLower(string(data[0]))[0]
-	return string(data)
+	first, size := utf8.DecodeRuneInString(name)
+	return string(unicode.ToLower(first)) + name[size:]
 }
 
 func ParseNeovmParam(params []string, paramsAbi []*abi.NeovmContractParamsAbi) ([]interface{}, error) {
@@ -65,6 +69,9 @@ func ParseNeovmParam(params []string, paramsAbi []*abi.NeovmContractParamsAbi) (
 	val := make([]interface{}, 0)
 	for i, rawParam := range params {
 		paramAbi := paramsAbi[i]
+		if paramAbi == nil {
+			return nil, fmt.Errorf("abi param %d is nil", i)
+		}
 		rawParam = strings.TrimSpace(rawParam)
 		var res interface{}
 		var err error
