@@ -208,9 +208,15 @@ func invokeInterpreter(this *WasmVmService, contract *states.WasmContractParam, 
 
 	//get entry index
 	index := int64(entry.Index)
+	if index < 0 || index >= int64(len(compiled.RawModule.Function.Types)) {
+		return nil, errors.NewErr("[Call]ExecCode error! Invoke function index out of bounds")
+	}
 
 	//get function index
 	fidx := compiled.RawModule.Function.Types[int(index)]
+	if uint64(fidx) >= uint64(len(compiled.RawModule.Types.Entries)) {
+		return nil, errors.NewErr("[Call]ExecCode error! Invoke function type index out of bounds")
+	}
 
 	//get  function type
 	ftype := compiled.RawModule.Types.Entries[int(fidx)]
