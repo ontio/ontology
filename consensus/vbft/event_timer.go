@@ -128,7 +128,7 @@ func (self *EventTimer) stop() {
 		self.eventTimers[TimerEventType(i)] = make(map[uint32]*time.Timer)
 	}
 
-	self.stopPeerTicker()
+	self.stopPeerTickerLocked()
 }
 
 func (self *EventTimer) getEventTimeout(evtType TimerEventType) time.Duration {
@@ -228,10 +228,7 @@ func (self *EventTimer) startPeerTicker() {
 	})
 }
 
-func (self *EventTimer) stopPeerTicker() {
-	self.lock.Lock()
-	defer self.lock.Unlock()
-
+func (self *EventTimer) stopPeerTickerLocked() {
 	if p := self.peerTickers; p != nil {
 		p.Stop()
 		log.Infof("peer ticker got reset")
