@@ -35,6 +35,8 @@ type Params []Param
 
 type ParamNameList []string
 
+const MAX_PARAM_NAME_LIST_SIZE = 64
+
 func (params *Params) SetParam(value Param) {
 	for index, param := range *params {
 		if param.Key == value.Key {
@@ -95,6 +97,9 @@ func (nameList *ParamNameList) Deserialization(source *common.ZeroCopySource) er
 	nameNum, err := utils.DecodeVarUint(source)
 	if err != nil {
 		return errors.NewDetailErr(err, errors.ErrNoCode, "param config, deserialize param name list length error!")
+	}
+	if nameNum > MAX_PARAM_NAME_LIST_SIZE {
+		return fmt.Errorf("param name list size %d exceeds limit %d", nameNum, MAX_PARAM_NAME_LIST_SIZE)
 	}
 	for i := 0; uint64(i) < nameNum; i++ {
 		name, _, irregular, eof := source.NextString()

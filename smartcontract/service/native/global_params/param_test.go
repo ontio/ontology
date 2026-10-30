@@ -62,3 +62,15 @@ func TestParamNameList_Serialize_Deserialize(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, nameList, deserializeNameList)
 }
+
+func TestParamNameListRejectsExcessiveSize(t *testing.T) {
+	sink := common.NewZeroCopySink(nil)
+	nameList := make(ParamNameList, MAX_PARAM_NAME_LIST_SIZE+1)
+	nameList.Serialization(sink)
+
+	decoded := ParamNameList{}
+	err := decoded.Deserialization(common.NewZeroCopySource(sink.Bytes()))
+	if err == nil {
+		t.Fatal("param name list exceeding limit must be rejected")
+	}
+}
