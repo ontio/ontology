@@ -56,7 +56,7 @@ func NewServer(acct *account.Account, txpool common2.TxPoolService) (*P2PServer,
 
 	staticFilter := connect_controller.NewStaticReserveFilter(rsv)
 	protocol := protocols.NewMsgHandler(acct, connect_controller.NewStaticReserveFilter(recRsv), db, txpool, common.NewGlobalLoggerWrapper())
-	reserved := protocol.GetReservedAddrFilter(len(rsv) != 0)
+	reserved := protocol.GetReservedAddrFilter(conf.ReservedPeersOnly)
 	reservedPeers := p2p.CombineAddrFilter(staticFilter, reserved)
 	n, err := netserver.NewNetServer(protocol, conf, reservedPeers)
 	if err != nil {
