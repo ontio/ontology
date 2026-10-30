@@ -19,7 +19,9 @@ package account
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"os"
+	"path/filepath"
 	"sort"
 	"testing"
 
@@ -93,5 +95,32 @@ func TestWalletDel(t *testing.T) {
 		if !assert.Equal(t, -1, index) {
 			return
 		}
+	}
+}
+
+func TestWalletLoadRejectsMalformedSecurityFields(t *testing.T) {
+	dir := t.TempDir()
+	missingScrypt := filepath.Join(dir, "missing-scrypt.json")
+	if err := os.WriteFile(missingScrypt, []byte(`{"scrypt":null,"accounts":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	wallet := NewWalletData()
+	if err := wallet.Load(missingScrypt); err == nil {
+		t.Fatal("wallet without scrypt parameters must be rejected")
+	}
+
+	nullAccount := filepath.Join(dir, "null-account.json")
+	data, err := json.Marshal(&WalletData{
+		Scrypt:   keypair.GetScryptParameters(),
+		Accounts: []*AccountData{nil},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(nullAccount, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewWalletData().Load(nullAccount); err == nil {
+		t.Fatal("wallet with a null account must be rejected")
 	}
 }

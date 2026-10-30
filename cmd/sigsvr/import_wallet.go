@@ -60,6 +60,12 @@ func importWallet(ctx *cli.Context) error {
 		return fmt.Errorf("open wallet:%s error:%s", walletFilePath, err)
 	}
 	walletData := wallet.GetWalletData()
+	if walletStore.WalletScrypt == nil {
+		return fmt.Errorf("wallet store scrypt parameters are missing")
+	}
+	if walletData.Scrypt == nil {
+		return fmt.Errorf("wallet scrypt parameters are missing")
+	}
 	if *walletStore.WalletScrypt != *walletData.Scrypt {
 		return fmt.Errorf("import account failed, wallet scrypt:%+v != %+v", walletData.Scrypt, walletStore.WalletScrypt)
 	}

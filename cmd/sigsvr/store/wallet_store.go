@@ -105,6 +105,9 @@ func NewWalletStore(path string) (*WalletStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("getWalletScrypt error:%s", err)
 	}
+	if walletScrypt == nil {
+		return nil, fmt.Errorf("getWalletScrypt error: scrypt parameters are missing")
+	}
 	walletExtra, err := walletStore.getWalletExtra()
 	if err != nil {
 		return nil, fmt.Errorf("getWalletExtra error: %v", err)

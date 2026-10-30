@@ -184,7 +184,18 @@ func (this *WalletData) Load(path string) error {
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(msh, this)
+	if err := json.Unmarshal(msh, this); err != nil {
+		return err
+	}
+	if this.Scrypt == nil {
+		return fmt.Errorf("wallet scrypt parameters are missing")
+	}
+	for i, account := range this.Accounts {
+		if account == nil {
+			return fmt.Errorf("wallet account %d is null", i)
+		}
+	}
+	return nil
 }
 
 var lowSecurityParam = keypair.ScryptParam{
