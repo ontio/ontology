@@ -579,6 +579,32 @@
         }
       ],
       "returnType":"Bool"
+    },
+    {
+      "name":"getAddressFee",
+      "parameters":
+      [
+        {
+          "name":"Address",
+          "type":"Address"
+        }
+      ],
+      "returnType":"ByteArray"
+    },
+    {
+      "name":"getAuthorizeInfo",
+      "parameters":
+      [
+        {
+          "name":"Address",
+          "type":"Address"
+        },
+        {
+          "name":"PeerPubkey",
+          "type":"String"
+        }
+      ],
+      "returnType":"ByteArray"
     }
   ],
   "events":

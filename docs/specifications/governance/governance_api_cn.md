@@ -441,8 +441,8 @@ func (this *PeerPoolItemForVm) Serialization(sink *common.ZeroCopySink) {
 方法名："getAuthorizeInfo"
 
 参数：
-0       PublicKey    节点公钥
-1       Address      投票人地址
+0       Address      投票人地址
+1       PublicKey    节点公钥
 
 返回值：[]byte， error
 ```
@@ -484,17 +484,6 @@ func (this *AuthorizeInfo) Serialization(sink *common.ZeroCopySink) {
 返回值：[]byte， error
 ```
 
-返回值的序列化：
-
-```go
-type SplitFeeAddress struct { //table record each address's ong motivation
-	Address common.Address
-	Amount  uint64
-}
-
-func (this *SplitFeeAddress) Serialization(sink *common.ZeroCopySink) {
-	this.Address.Serialization(sink)
-	sink.WriteUint64(this.Amount)
-}
-```
+返回值：`uint64`，表示该地址待提取的 ONG 分润金额。合约只序列化
+`SplitFeeAddress.Amount`，不返回地址字段。
 
