@@ -1143,7 +1143,7 @@ func UpdateGlobalParam(native *native.NativeService) ([]byte, error) {
 	}
 
 	//check the globalParam
-	if (globalParam.A + globalParam.B) != 100 {
+	if !validGlobalParamSplit(globalParam.A, globalParam.B) {
 		return utils.BYTE_FALSE, fmt.Errorf("updateGlobalParam. A + B must equal to 100")
 	}
 	if globalParam.Yita == 0 {
@@ -1170,6 +1170,10 @@ func UpdateGlobalParam(native *native.NativeService) ([]byte, error) {
 	}
 
 	return utils.BYTE_TRUE, nil
+}
+
+func validGlobalParamSplit(a, b uint32) bool {
+	return a <= 100 && b <= 100 && uint64(a)+uint64(b) == 100
 }
 
 // Update global params of this governance contract
