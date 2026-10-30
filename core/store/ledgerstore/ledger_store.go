@@ -902,9 +902,13 @@ func (this *LedgerStoreImp) tryPruneBlock(header *types.Header) bool {
 	if this.preserveBlockHistoryLength == 0 {
 		return false
 	}
+	if header.Height <= this.preserveBlockHistoryLength {
+		return false
+	}
 	height := this.maxAllowedPruneHeight(header)
-	if height+this.preserveBlockHistoryLength >= header.Height {
-		height = header.Height - this.preserveBlockHistoryLength
+	limit := header.Height - this.preserveBlockHistoryLength
+	if height > limit {
+		height = limit
 	}
 	pruned, err := this.blockStore.GetBlockPrunedHeight()
 	if err != nil {
