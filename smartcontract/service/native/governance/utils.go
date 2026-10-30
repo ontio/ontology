@@ -646,8 +646,12 @@ func appCallInitContractAdmin(native *native.NativeService, adminOntID []byte) e
 	params := &auth.InitContractAdminParam{
 		AdminOntID: adminOntID,
 	}
-	if _, err := native.NativeCall(utils.AuthContractAddress, "initContractAdmin", common.SerializeToBytes(params)); err != nil {
+	ret, err := native.NativeCall(utils.AuthContractAddress, "initContractAdmin", common.SerializeToBytes(params))
+	if err != nil {
 		return fmt.Errorf("appCallInitContractAdmin, appCall error: %v", err)
+	}
+	if !bytes.Equal(ret, utils.BYTE_TRUE) {
+		return fmt.Errorf("appCallInitContractAdmin, initContractAdmin failed")
 	}
 	return nil
 }
