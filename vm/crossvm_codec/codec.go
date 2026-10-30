@@ -38,8 +38,9 @@ const (
 	//reserved for other types
 	ListType byte = 0x10
 
-	MAX_PARAM_LENGTH      = 1024
-	VERSION          byte = 0
+	MAX_PARAM_LENGTH       = 1024
+	MAX_NESTING_DEPTH      = 512
+	VERSION           byte = 0
 )
 
 var ERROR_PARAM_FORMAT = fmt.Errorf("error param format")
@@ -81,6 +82,14 @@ func EncodeValue(value interface{}) ([]byte, error) {
 }
 
 func DecodeValue(source *common.ZeroCopySource) (interface{}, error) {
+	return decodeValue(source, 0)
+}
+
+func decodeValue(source *common.ZeroCopySource, depth int) (interface{}, error) {
+	if depth > MAX_NESTING_DEPTH {
+		return nil, fmt.Errorf("parameter nesting depth exceeds %d", MAX_NESTING_DEPTH)
+	}
+
 	ty, eof := source.NextByte()
 	if eof {
 		return nil, ERROR_PARAM_FORMAT
@@ -151,7 +160,7 @@ func DecodeValue(source *common.ZeroCopySource) (interface{}, error) {
 
 		list := make([]interface{}, 0)
 		for i := uint32(0); i < size; i++ {
-			val, err := DecodeValue(source)
+			val, err := decodeValue(source, depth+1)
 			if err != nil {
 				return nil, err
 			}

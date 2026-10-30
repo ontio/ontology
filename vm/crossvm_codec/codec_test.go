@@ -18,6 +18,7 @@
 package crossvm_codec
 
 import (
+	"encoding/binary"
 	"encoding/hex"
 	"math/big"
 	"testing"
@@ -49,4 +50,19 @@ func TestDeserializeNotify(t *testing.T) {
 	}
 
 	assert.Equal(t, DeserializeNotify(EncodeNotify(t, value)), interface{}(expected))
+}
+
+func TestDeserializeCallParamRejectsExcessiveNesting(t *testing.T) {
+	encoded := make([]byte, 0, 1+(MAX_NESTING_DEPTH+1)*5+5)
+	encoded = append(encoded, VERSION)
+	for i := 0; i <= MAX_NESTING_DEPTH; i++ {
+		encoded = append(encoded, ListType)
+		encoded = binary.LittleEndian.AppendUint32(encoded, 1)
+	}
+	encoded = append(encoded, ByteArrayType)
+	encoded = binary.LittleEndian.AppendUint32(encoded, 0)
+
+	if _, err := DeserializeCallParam(encoded); err == nil {
+		t.Fatal("expected excessive nesting to be rejected")
+	}
 }
