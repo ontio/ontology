@@ -77,6 +77,11 @@ func preExecCheck(txn *tx.Transaction) (bool, string) {
 	if err != nil {
 		log.Debugf("preExecCheck: failed to preExecuteContract tx %x err %v",
 			txn.Hash(), err)
+		return false, fmt.Sprintf("preExecuteContract failed: %s", err)
+	}
+	if result == nil {
+		log.Debugf("preExecCheck: preExecuteContract tx %x returned nil result", txn.Hash())
+		return false, "preExecuteContract returned nil result"
 	}
 	if txn.GasLimit < result.Gas {
 		log.Debugf("preExecCheck: transaction's gasLimit %d is less than preExec gasLimit %d",
