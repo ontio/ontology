@@ -185,8 +185,13 @@ func showTx(ctx *cli.Context) error {
 	txInfo := httpcom.TransArryByteToHexString(tx)
 
 	txHash := tx.Hash()
-	height, _ := utils.GetTxHeight(txHash.ToHexString())
-	txInfo.Height = height
+	height, heightErr := utils.GetTxHeight(txHash.ToHexString())
+	if heightErr == nil {
+		txInfo.Height = height
+	}
 	PrintJsonObject(txInfo)
+	if heightErr != nil {
+		return fmt.Errorf("query transaction height failed: %s", heightErr)
+	}
 	return nil
 }
