@@ -366,9 +366,10 @@ func (c *BftStatus) AddSignaturesToBlock(vbftCtx *VbftContext, block *VbftBlock,
 	sigData = append(sigData, blockToAdd.Header.SigData[0])
 
 	// add endorsers' sig
+	blockHash := blockToAdd.Hash()
 	for endorser, eSigs := range c.EndorseSigs {
 		for _, sig := range eSigs {
-			if sig.EndorsedProposer == proposer && sig.ForEmpty == forEmpty && endorser != proposer {
+			if sig.EndorsedProposer == proposer && sig.BlockHash == blockHash && sig.ForEmpty == forEmpty && endorser != proposer {
 				endoresrPk := vbftCtx.GetPeerPubKey(endorser)
 				if endoresrPk != nil {
 					bookkeepers = append(bookkeepers, endoresrPk)
