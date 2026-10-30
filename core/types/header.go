@@ -321,7 +321,7 @@ func (bd *Header) ToArray() []byte {
 
 func (bd *Header) RemoveDuplSigs() {
 	if len(bd.Bookkeepers) != len(bd.SigData) {
-		log.Error("remove dupl sigs err, bookkeppers:%d, sigs:%d", len(bd.Bookkeepers), len(bd.SigData))
+		log.Debug("remove dupl sigs err, bookkeppers:%d, sigs:%d", len(bd.Bookkeepers), len(bd.SigData))
 		return
 	}
 
