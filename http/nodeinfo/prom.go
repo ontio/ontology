@@ -20,6 +20,7 @@ package nodeinfo
 
 import (
 	"os"
+	"sync"
 	"time"
 
 	"github.com/ontio/ontology/core/ledger"
@@ -29,7 +30,15 @@ import (
 	prom "github.com/prometheus/client_golang/prometheus"
 )
 
+type peerMetricLabels struct {
+	addr string
+	id   string
+}
+
 var (
+	activePeerMetricLabels = make(map[peerMetricLabels]struct{})
+	peerMetricLabelsLock   sync.Mutex
+
 	blockHeightMetric = prom.NewGaugeVec(prom.GaugeOpts{
 		Name: "ontology_block_height",
 		Help: "ontology blockchain block height",
@@ -83,12 +92,23 @@ func metricUpdate(n p2p.P2P) {
 	outboundsCountMetric.Set(float64(ns.ConnectController().OutboundsCount()))
 
 	peers := ns.GetNeighbors()
+	current := make(map[peerMetricLabels]struct{}, len(peers))
 	for _, curPeer := range peers {
 		id := curPeer.GetID()
+		labels := peerMetricLabels{addr: curPeer.GetAddr(), id: id.ToHexString()}
 
 		// label: IP PeedID
-		peerStatusMetric.WithLabelValues(curPeer.GetAddr(), id.ToHexString()).Set(float64(curPeer.GetHeight()))
+		peerStatusMetric.WithLabelValues(labels.addr, labels.id).Set(float64(curPeer.GetHeight()))
+		current[labels] = struct{}{}
 	}
+	peerMetricLabelsLock.Lock()
+	for labels := range activePeerMetricLabels {
+		if _, ok := current[labels]; !ok {
+			peerStatusMetric.DeleteLabelValues(labels.addr, labels.id)
+		}
+	}
+	activePeerMetricLabels = current
+	peerMetricLabelsLock.Unlock()
 
 	pt := ns.Protocol()
 	mh, ok := pt.(*protocols.MsgHandler)
