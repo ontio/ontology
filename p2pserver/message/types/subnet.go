@@ -21,6 +21,7 @@ package types
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/ontio/ontology-crypto/keypair"
@@ -29,6 +30,8 @@ import (
 	"github.com/ontio/ontology/core/signature"
 	"github.com/ontio/ontology/p2pserver/common"
 )
+
+const MAX_SUBNET_MEMBERS = 1024
 
 type SubnetMembersRequest struct {
 	From      common.PeerId
@@ -93,7 +96,7 @@ func (self *SubnetMembersRequest) sigdata() []byte {
 	return sink.Bytes()
 }
 
-//Serialize message payload
+// Serialize message payload
 func (self *SubnetMembersRequest) Serialization(sink *comm.ZeroCopySink) {
 	self.From.Serialization(sink)
 	self.To.Serialization(sink)
@@ -108,7 +111,7 @@ func (self *SubnetMembersRequest) CmdType() string {
 	return common.GET_SUBNET_MEMBERS_TYPE
 }
 
-//Deserialize message payload
+// Deserialize message payload
 func (self *SubnetMembersRequest) Deserialization(source *comm.ZeroCopySource) (err error) {
 	err = self.From.Deserialization(source)
 	if err != nil {
@@ -162,13 +165,16 @@ func (self *SubnetMembers) CmdType() string {
 	return common.SUBNET_MEMBERS_TYPE
 }
 
-//Deserialize message payload
+// Deserialize message payload
 func (self *SubnetMembers) Deserialization(source *comm.ZeroCopySource) error {
 	num, err := source.ReadUint32()
 	if err != nil {
 		return err
 	}
-	var members []MemberInfo
+	if num > MAX_SUBNET_MEMBERS || uint64(num) > source.Len()/2 {
+		return fmt.Errorf("subnet member count %d exceeds message capacity", num)
+	}
+	members := make([]MemberInfo, 0, int(num))
 	for i := uint32(0); i < num; i++ {
 		pubKey, err := source.ReadString()
 		if err != nil {
