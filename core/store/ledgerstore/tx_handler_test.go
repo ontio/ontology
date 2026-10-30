@@ -20,10 +20,17 @@ package ledgerstore
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"sync"
 	"testing"
 )
+
+func TestTuneGasFeeByHeightZeroRound(t *testing.T) {
+	if got := tuneGasFeeByHeight(math.MaxUint32, 42, 0, 100); got != 42 {
+		t.Fatalf("zero gas round returned %d, want original gas", got)
+	}
+}
 
 func TestSyncMapRange(t *testing.T) {
 	m := sync.Map{}

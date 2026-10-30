@@ -53,6 +53,9 @@ import (
 )
 
 func tuneGasFeeByHeight(height uint32, gas uint64, gasRound uint64, curBalance uint64) uint64 {
+	if gasRound == 0 {
+		return gas
+	}
 	gasTuneheight := sysconfig.GetGasRoundTuneHeight(sysconfig.DefConfig.P2PNode.NetworkId)
 	if height > gasTuneheight {
 		t := (gas + gasRound - 1) / gasRound
