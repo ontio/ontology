@@ -198,6 +198,7 @@ func (ta *TxPoolService) handleTransaction(sender tc.SenderType, txn *tx.Transac
 	if stateful.IsSenderLimited(txn) {
 		log.Infof("transaction limited: %s, raw: %x", txn.Hash().ToHexString(), txn.Raw)
 		replyTxResult(txResultCh, txn.Hash(), errors.ErrNoAccount, "limited")
+		return
 	}
 
 	if !ta.server.disablePreExec {
