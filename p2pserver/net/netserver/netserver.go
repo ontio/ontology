@@ -21,6 +21,7 @@ package netserver
 import (
 	"errors"
 	"net"
+	"time"
 
 	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/common/log"
@@ -32,7 +33,7 @@ import (
 	"github.com/ontio/ontology/p2pserver/protocols"
 )
 
-//NewNetServer return the net object in p2p
+// NewNetServer return the net object in p2p
 func NewNetServer(protocol p2p.Protocol, conf *config.P2PNodeConfig, reserveAddrFilter p2p.AddressFilter) (*NetServer, error) {
 	nodePort := conf.NodePort
 	if nodePort == 0 {
@@ -80,7 +81,7 @@ func NewCustomNetServer(id *common.PeerKeyId, info *peer.PeerInfo, proto p2p.Pro
 	return n
 }
 
-//NetServer represent all the actions in net layer
+// NetServer represent all the actions in net layer
 type NetServer struct {
 	base     *peer.PeerInfo
 	listener net.Listener
@@ -116,7 +117,7 @@ func (this *NetServer) processMessage(channel chan *types.MsgPayload,
 	}
 }
 
-//InitListen start listening on the config port
+// InitListen start listening on the config port
 func (this *NetServer) Start() error {
 	this.protocol.HandleSystemMessage(this, p2p.NetworkStart{})
 	go this.startNetAccept(this.listener)
@@ -127,12 +128,12 @@ func (this *NetServer) Start() error {
 	return nil
 }
 
-//GetVersion return self peer`s version
+// GetVersion return self peer`s version
 func (this *NetServer) GetHostInfo() *peer.PeerInfo {
 	return this.base
 }
 
-//GetId return peer`s id
+// GetId return peer`s id
 func (this *NetServer) GetID() common.PeerId {
 	return this.base.Id
 }
@@ -147,17 +148,17 @@ func (this *NetServer) GetPeer(id common.PeerId) *peer.Peer {
 	return this.Np.GetPeer(id)
 }
 
-//GetNeighborAddrs return all the nbr peer`s addr
+// GetNeighborAddrs return all the nbr peer`s addr
 func (this *NetServer) GetNeighborAddrs() []common.PeerAddr {
 	return this.Np.GetNeighborAddrs()
 }
 
-//GetConnectionCnt return the total number of valid connections
+// GetConnectionCnt return the total number of valid connections
 func (this *NetServer) GetConnectionCnt() uint32 {
 	return this.Np.GetNbrNodeCnt()
 }
 
-//GetMaxPeerBlockHeight return the most height of valid connections
+// GetMaxPeerBlockHeight return the most height of valid connections
 func (this *NetServer) GetMaxPeerBlockHeight() uint64 {
 	return this.Np.GetNeighborMostHeight()
 }
@@ -169,17 +170,17 @@ func (this *NetServer) ReplacePeer(remotePeer *peer.Peer) {
 	}
 }
 
-//GetNeighbors return all nbr peer
+// GetNeighbors return all nbr peer
 func (this *NetServer) GetNeighbors() []*peer.Peer {
 	return this.Np.GetNeighbors()
 }
 
-//Broadcast called by actor, broadcast msg
+// Broadcast called by actor, broadcast msg
 func (this *NetServer) Broadcast(msg types.Message) {
 	this.Np.Broadcast(msg)
 }
 
-//Tx sendMsg data buf to peer
+// Tx sendMsg data buf to peer
 func (this *NetServer) Send(p *peer.Peer, msg types.Message) error {
 	if p != nil {
 		return p.Send(msg)
@@ -188,7 +189,7 @@ func (this *NetServer) Send(p *peer.Peer, msg types.Message) error {
 	return errors.New("[p2p]sendMsg to a invalid peer")
 }
 
-//Connect used to connect net address under sync or cons mode
+// Connect used to connect net address under sync or cons mode
 func (this *NetServer) Connect(addr string) {
 	err := this.connect(addr)
 	if err != nil {
@@ -196,7 +197,7 @@ func (this *NetServer) Connect(addr string) {
 	}
 }
 
-//Connect used to connect net address under sync or cons mode
+// Connect used to connect net address under sync or cons mode
 func (this *NetServer) connect(addr string) error {
 	peerInfo, conn, err := this.connCtrl.Connect(addr)
 	if err != nil {
@@ -224,7 +225,7 @@ func (this *NetServer) notifyPeerDisconnected(p *peer.PeerInfo) {
 	this.protocol.HandleSystemMessage(this, p2p.PeerDisConnected{Info: p})
 }
 
-//Stop stop all net layer logic
+// Stop stop all net layer logic
 func (this *NetServer) Stop() {
 	peers := this.Np.GetNeighbors()
 	for _, p := range peers {
@@ -251,15 +252,29 @@ func (this *NetServer) handleClientConnection(conn net.Conn) error {
 	return nil
 }
 
-//startNetAccept accepts the sync connection from the inbound peer
+// startNetAccept accepts the sync connection from the inbound peer
 func (this *NetServer) startNetAccept(listener net.Listener) {
+	var retryDelay time.Duration
 	for {
 		conn, err := listener.Accept()
 
 		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			if retryDelay == 0 {
+				retryDelay = 5 * time.Millisecond
+			} else {
+				retryDelay *= 2
+				if retryDelay > time.Second {
+					retryDelay = time.Second
+				}
+			}
 			this.logger.Error("[p2p]error accepting ", err.Error())
-			return
+			time.Sleep(retryDelay)
+			continue
 		}
+		retryDelay = 0
 
 		go func() {
 			if err := this.handleClientConnection(conn); err != nil {
@@ -270,12 +285,12 @@ func (this *NetServer) startNetAccept(listener net.Listener) {
 	}
 }
 
-//GetOutConnRecordLen return length of outConnRecord
+// GetOutConnRecordLen return length of outConnRecord
 func (this *NetServer) GetOutConnRecordLen() uint {
 	return this.connCtrl.OutboundsCount()
 }
 
-//check own network address
+// check own network address
 func (this *NetServer) IsOwnAddress(addr string) bool {
 	return addr == this.connCtrl.OwnAddress()
 }
