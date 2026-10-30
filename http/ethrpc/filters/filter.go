@@ -26,6 +26,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	ethtypes "github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/eth/filters"
+	"github.com/ethereum/go-ethereum/rpc"
 	common2 "github.com/ontio/ontology/common"
 	"github.com/ontio/ontology/core/bloombits"
 	common4 "github.com/ontio/ontology/core/store/common"
@@ -138,12 +139,8 @@ func (f *Filter) Logs(ctx context.Context) ([]*ethtypes.Log, error) {
 		return nil, nil
 	}
 
-	if f.criteria.FromBlock.Int64() == -1 {
-		f.criteria.FromBlock = big.NewInt(int64(curHeight))
-	}
-	if f.criteria.ToBlock.Int64() == -1 {
-		f.criteria.ToBlock = big.NewInt(int64(curHeight))
-	}
+	f.criteria.FromBlock = resolveFilterBlockNumber(f.criteria.FromBlock, curHeight)
+	f.criteria.ToBlock = resolveFilterBlockNumber(f.criteria.ToBlock, curHeight)
 
 	start := actor.GetFilterStart()
 	minFilterStart := ledgerstore.MinFilterStart()
@@ -181,6 +178,18 @@ func (f *Filter) Logs(ctx context.Context) ([]*ethtypes.Log, error) {
 	rest, err := f.unindexedLogs(ctx, end)
 	logs = append(logs, rest...)
 	return logs, err
+}
+
+func resolveFilterBlockNumber(blockNumber *big.Int, currentHeight uint32) *big.Int {
+	if blockNumber == nil {
+		return big.NewInt(int64(currentHeight))
+	}
+	switch rpc.BlockNumber(blockNumber.Int64()) {
+	case rpc.LatestBlockNumber, rpc.PendingBlockNumber:
+		return big.NewInt(int64(currentHeight))
+	default:
+		return blockNumber
+	}
 }
 
 // blockLogs returns the logs matching the filter criteria within a single block.

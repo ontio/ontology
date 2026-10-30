@@ -26,6 +26,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/core"
 	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/rpc"
 	"github.com/ontio/ontology/events"
 	"github.com/ontio/ontology/events/message"
 )
@@ -50,4 +51,20 @@ func TestNewEventSystem(t *testing.T) {
 	ethLog := &message.EthSmartCodeEventMsg{Event: scEvt}
 	events.DefActorPublisher.Publish(message.TOPIC_ETH_SC_EVENT, ethLog)
 	time.Sleep(time.Second)
+}
+
+func TestResolveFilterBlockNumber(t *testing.T) {
+	const currentHeight = uint32(123)
+	for _, blockNumber := range []rpc.BlockNumber{rpc.LatestBlockNumber, rpc.PendingBlockNumber} {
+		resolved := resolveFilterBlockNumber(big.NewInt(int64(blockNumber)), currentHeight)
+		if resolved.Uint64() != uint64(currentHeight) {
+			t.Fatalf("block number %d resolved to %s, want %d", blockNumber, resolved, currentHeight)
+		}
+	}
+
+	explicit := big.NewInt(42)
+	resolved := resolveFilterBlockNumber(explicit, currentHeight)
+	if resolved != explicit {
+		t.Fatal("explicit block number must be preserved")
+	}
 }
