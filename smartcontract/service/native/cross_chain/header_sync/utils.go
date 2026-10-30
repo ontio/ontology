@@ -130,6 +130,12 @@ func VerifyHeader(native *native.NativeService, header *ccom.Header) error {
 	if err != nil {
 		return fmt.Errorf("verifyHeader, get ConsensusPeer error:%v", err)
 	}
+	if consensusPeer == nil || len(consensusPeer.PeerMap) == 0 {
+		return fmt.Errorf("verifyHeader, consensus peer set is empty")
+	}
+	if len(header.Bookkeepers) == 0 {
+		return fmt.Errorf("verifyHeader, bookkeepers are empty")
+	}
 	seen := make(map[string]struct{})
 	for _, bookkeeper := range header.Bookkeepers {
 		pubkey := vconfig.PubkeyID(bookkeeper)
@@ -257,6 +263,9 @@ func UpdateConsensusPeer(native *native.NativeService, header *ccom.Header) erro
 		return fmt.Errorf("updateConsensusPeer, unmarshal blockInfo error: %s", err)
 	}
 	if blkInfo.NewChainConfig != nil {
+		if len(blkInfo.NewChainConfig.Peers) == 0 {
+			return fmt.Errorf("updateConsensusPeer, new consensus peer set is empty")
+		}
 		consensusPeers := &ConsensusPeers{
 			ChainID: header.ChainID,
 			Height:  header.Height,
