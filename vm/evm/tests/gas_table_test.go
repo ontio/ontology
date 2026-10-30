@@ -94,3 +94,38 @@ func TestEIP2200(t *testing.T) {
 		}
 	}
 }
+
+func TestEIP2200RefundAcrossStateDBs(t *testing.T) {
+	address := common.BytesToAddress([]byte("contract"))
+	key := common.Hash{}
+
+	db := storage.NewCacheDB(overlaydb.NewOverlayDB(leveldbstore.NewMemLevelDBStore()))
+	statedb := storage.NewStateDB(db, common.Hash{}, common.Hash{}, ong.OngBalanceHandle{})
+	statedb.SetCode(address, hexutil.MustDecode("0x6001600055"))
+	statedb.SetState(address, key, common.BytesToHash([]byte{1}))
+	_ = statedb.Commit()
+
+	vmctx := evm.BlockContext{
+		CanTransfer: func(evm.StateDB, common.Address, *big.Int) bool { return true },
+		Transfer:    func(evm.StateDB, common.Address, common.Address, *big.Int) {},
+	}
+	chainConfig := &params.ChainConfig{big.NewInt(1337), big.NewInt(0), nil, big.NewInt(0), big.NewInt(0), big.NewInt(0), big.NewInt(0), big.NewInt(0), big.NewInt(0), big.NewInt(0), big.NewInt(0)}
+	call := func(code []byte) (*storage.StateDB, error) {
+		statedb := storage.NewStateDB(db, common.Hash{}, common.Hash{}, ong.OngBalanceHandle{})
+		statedb.SetCode(address, code)
+		vmenv := evm.NewEVM(vmctx, evm.TxContext{}, statedb, chainConfig, evm.Config{ExtraEips: []int{2200}})
+		_, _, err := vmenv.Call(evm.AccountRef(common.Address{}), address, nil, math.MaxUint64, new(big.Int))
+		return statedb, err
+	}
+
+	if _, err := call(hexutil.MustDecode("0x6000600055")); err != nil {
+		t.Fatalf("first invocation should clear the slot: %v", err)
+	}
+	second, err := call(hexutil.MustDecode("0x6001600055"))
+	if err != nil {
+		t.Fatalf("second invocation should reset the slot without refund underflow: %v", err)
+	}
+	if refund := second.GetRefund(); refund != 0 {
+		t.Fatalf("unexpected refund in second invocation: %d", refund)
+	}
+}

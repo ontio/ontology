@@ -38,6 +38,11 @@ type OngBalanceHandle interface {
 	GetBalance(cache *CacheDB, addr comm.Address) (*big.Int, error)
 }
 
+type stateKey struct {
+	address common.Address
+	key     common.Hash
+}
+
 type StateDB struct {
 	cacheDB          *CacheDB
 	transientStorage transientStorage
@@ -48,6 +53,7 @@ type StateDB struct {
 	refund           uint64
 	snapshots        []*snapshot
 	OngBalanceHandle OngBalanceHandle
+	originals        map[stateKey]common.Hash
 }
 
 func NewStateDB(cacheDB *CacheDB, thash, bhash common.Hash, balanceHandle OngBalanceHandle) *StateDB {
@@ -61,6 +67,7 @@ func NewStateDB(cacheDB *CacheDB, thash, bhash common.Hash, balanceHandle OngBal
 		refund:           0,
 		snapshots:        nil,
 		OngBalanceHandle: balanceHandle,
+		originals:        make(map[stateKey]common.Hash),
 	}
 }
 
@@ -154,13 +161,29 @@ func (self *StateDB) SetState(contract common.Address, key, value common.Hash) {
 }
 
 func (self *StateDB) GetCommittedState(addr common.Address, key common.Hash) common.Hash {
-	k := self.cacheDB.GenAccountStateKey(comm.Address(addr), key[:])
-	val, err := self.cacheDB.backend.Get(k)
-	if err != nil {
-		self.cacheDB.SetDbErr(err)
+	// NOTE: SSTORE gas calculation calls GetCommittedState before opSstore
+	// writes state. Cache the first value for each slot so later accesses in
+	// this invocation don't observe state written by this invocation. Any new
+	// path that writes state before this call must preserve that invariant.
+	sk := stateKey{address: addr, key: key}
+	if original, ok := self.originals[sk]; ok {
+		return original
 	}
 
-	return common.BytesToHash(val)
+	k := self.cacheDB.GenAccountStateKey(comm.Address(addr), key[:])
+	val, unknown := self.cacheDB.memdb.Get(k)
+	if unknown {
+		var err error
+		val, err = self.cacheDB.backend.Get(k)
+		if err != nil {
+			self.cacheDB.SetDbErr(err)
+			return common.Hash{}
+		}
+	}
+
+	original := common.BytesToHash(val)
+	self.originals[sk] = original
+	return original
 }
 
 type EthAccount struct {
