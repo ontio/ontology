@@ -40,7 +40,7 @@ func TestNewEnablesReadAndIdleTimeouts(t *testing.T) {
 	if ReadHeaderTimeout > ReadTimeout {
 		t.Errorf("ReadHeaderTimeout (%v) should not exceed ReadTimeout (%v)", ReadHeaderTimeout, ReadTimeout)
 	}
-	if srv.WriteTimeout != 0 {
-		t.Error("WriteTimeout should stay unset so long running handlers are not cut off")
+	if srv.WriteTimeout <= 0 {
+		t.Error("WriteTimeout must be set")
 	}
 }

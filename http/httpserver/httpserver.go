@@ -39,19 +39,23 @@ const (
 	// is generous while still capping a slow sender.
 	ReadTimeout = 30 * time.Second
 
+	// WriteTimeout bounds slow clients that stop reading a response. All
+	// current HTTP handlers produce complete in-memory responses.
+	WriteTimeout = 60 * time.Second
+
 	// IdleTimeout bounds how long a keep-alive connection may sit idle between
 	// requests.
 	IdleTimeout = 120 * time.Second
 )
 
 // New returns an http.Server with the shared timeouts applied. Callers can
-// still set Addr, TLSConfig, etc. WriteTimeout is deliberately left unset so
-// that long running handlers are not cut off mid-response.
+// still set Addr, TLSConfig, etc.
 func New(handler http.Handler) *http.Server {
 	return &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: ReadHeaderTimeout,
 		ReadTimeout:       ReadTimeout,
+		WriteTimeout:      WriteTimeout,
 		IdleTimeout:       IdleTimeout,
 	}
 }
