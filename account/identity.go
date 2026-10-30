@@ -33,9 +33,10 @@ import (
 )
 
 const (
-	SCHEME = "did"
-	METHOD = "ont"
-	VER    = 0x41
+	SCHEME            = "did"
+	METHOD            = "ont"
+	VER               = 0x41
+	MAX_ONT_ID_LENGTH = 200
 )
 
 func GenerateID() (string, error) {
@@ -66,7 +67,7 @@ func CreateID(nonce []byte) (string, error) {
 }
 
 func VerifyID(id string) bool {
-	if len(id) < 9 {
+	if len(id) < 9 || len(id) > MAX_ONT_ID_LENGTH {
 		return false
 	}
 	if id[0:8] != "did:ont:" {

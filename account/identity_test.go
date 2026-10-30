@@ -61,6 +61,12 @@ func TestVerify(t *testing.T) {
 	}
 }
 
+func TestVerifyRejectsOversizedID(t *testing.T) {
+	if VerifyID("did:ont:" + string(make([]byte, MAX_ONT_ID_LENGTH))) {
+		t.Fatal("oversized ID must be rejected")
+	}
+}
+
 func TestNewIdentityRejectsEmptyPassword(t *testing.T) {
 	if _, err := NewIdentity("test", keypair.KeyType(keypair.P256), nil, nil); err == nil {
 		t.Fatal("empty password must be rejected")
