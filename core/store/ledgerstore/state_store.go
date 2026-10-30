@@ -560,7 +560,9 @@ func (self *StateStore) ClearAll() error {
 
 // Close state store
 func (self *StateStore) Close() error {
-	self.merkleHashStore.Close()
+	if self.merkleHashStore != nil {
+		self.merkleHashStore.Close()
+	}
 	return self.store.Close()
 }
 
