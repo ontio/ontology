@@ -49,3 +49,31 @@ func TestHeader_Serialize(t *testing.T) {
 	assert.Equal(t, bs, h3.Payload)
 
 }
+
+func TestHeaderRejectsExcessiveMultiSigCounts(t *testing.T) {
+	header := new(Header)
+	sink := common.NewZeroCopySink(nil)
+	header.SerializeUnsigned(sink)
+	sink.WriteVarUint(MAX_HEADER_MULTI_SIG_KEYS + 1)
+
+	var decoded Header
+	err := decoded.Deserialization(common.NewZeroCopySource(sink.Bytes()))
+	assert.Error(t, err)
+
+	sink = common.NewZeroCopySink(nil)
+	header.SerializeUnsigned(sink)
+	sink.WriteVarUint(0)
+	sink.WriteVarUint(MAX_HEADER_MULTI_SIG_KEYS + 1)
+
+	decoded = Header{}
+	err = decoded.Deserialization(common.NewZeroCopySource(sink.Bytes()))
+	assert.Error(t, err)
+
+	sink = common.NewZeroCopySink(nil)
+	header.SerializeUnsigned(sink)
+	sink.WriteVarUint(2)
+
+	decoded = Header{}
+	err = decoded.Deserialization(common.NewZeroCopySource(sink.Bytes()))
+	assert.Error(t, err)
+}

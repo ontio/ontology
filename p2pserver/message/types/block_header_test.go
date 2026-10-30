@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/ontio/ontology/common"
+	ctypes "github.com/ontio/ontology/core/types"
 )
 
 func TestBlkHeaderRejectsExcessiveCount(t *testing.T) {
@@ -31,5 +32,18 @@ func TestBlkHeaderRejectsExcessiveCount(t *testing.T) {
 	var msg BlkHeader
 	if err := msg.Deserialization(common.NewZeroCopySource(sink.Bytes())); err == nil {
 		t.Fatal("excessive header count must be rejected")
+	}
+}
+
+func TestBlkHeaderRejectsExcessiveInnerMultiSigCount(t *testing.T) {
+	sink := common.NewZeroCopySink(nil)
+	sink.WriteUint32(1)
+	header := new(ctypes.Header)
+	header.SerializeUnsigned(sink)
+	sink.WriteVarUint(ctypes.MAX_HEADER_MULTI_SIG_KEYS + 1)
+
+	var msg BlkHeader
+	if err := msg.Deserialization(common.NewZeroCopySource(sink.Bytes())); err == nil {
+		t.Fatal("excessive inner bookkeeper count must be rejected")
 	}
 }

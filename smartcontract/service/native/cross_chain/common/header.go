@@ -25,6 +25,7 @@ import (
 
 	"github.com/ontio/ontology-crypto/keypair"
 	"github.com/ontio/ontology/common"
+	ctypes "github.com/ontio/ontology/core/types"
 )
 
 const (
@@ -112,6 +113,9 @@ func (bd *Header) Deserialization(source *common.ZeroCopySource) error {
 	if eof || irr {
 		return errors.New("[Header] deserialize bookkeepers length error")
 	}
+	if n > ctypes.MAX_HEADER_MULTI_SIG_KEYS || n > source.Len() {
+		return fmt.Errorf("[Header] bookkeeper count %d exceeds limit", n)
+	}
 
 	for i := 0; i < int(n); i++ {
 		buf, _, irr, eof := source.NextVarBytes()
@@ -128,6 +132,9 @@ func (bd *Header) Deserialization(source *common.ZeroCopySource) error {
 	m, _, irr, eof := source.NextVarUint()
 	if eof || irr {
 		return errors.New("[Header] deserialize sigData length error")
+	}
+	if m > ctypes.MAX_HEADER_MULTI_SIG_KEYS || m > source.Len() {
+		return fmt.Errorf("[Header] signature count %d exceeds limit", m)
 	}
 
 	for i := 0; i < int(m); i++ {

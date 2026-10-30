@@ -30,6 +30,8 @@ import (
 	"github.com/ontio/ontology/core/signature"
 )
 
+const MAX_HEADER_MULTI_SIG_KEYS = 1024
+
 type RawHeader struct {
 	Height  uint32
 	Payload []byte
@@ -54,6 +56,9 @@ func (self *RawHeader) Deserialization(source *common.ZeroCopySource) error {
 	if irregular {
 		return common.ErrIrregularData
 	}
+	if n > MAX_HEADER_MULTI_SIG_KEYS || n > source.Len() {
+		return fmt.Errorf("header bookkeeper count %d exceeds limit", n)
+	}
 
 	for i := 0; i < int(n); i++ {
 		_, _, irregular, eof := source.NextVarBytes()
@@ -71,6 +76,9 @@ func (self *RawHeader) Deserialization(source *common.ZeroCopySource) error {
 	}
 	if irregular {
 		return common.ErrIrregularData
+	}
+	if m > MAX_HEADER_MULTI_SIG_KEYS || m > source.Len() {
+		return fmt.Errorf("header signature count %d exceeds limit", m)
 	}
 
 	for i := 0; i < int(m); i++ {
@@ -190,6 +198,9 @@ func (bd *Header) Deserialization(source *common.ZeroCopySource) error {
 	if irregular {
 		return common.ErrIrregularData
 	}
+	if n > MAX_HEADER_MULTI_SIG_KEYS || n > source.Len() {
+		return fmt.Errorf("header bookkeeper count %d exceeds limit", n)
+	}
 
 	for i := 0; i < int(n); i++ {
 		buf, _, irregular, eof := source.NextVarBytes()
@@ -212,6 +223,9 @@ func (bd *Header) Deserialization(source *common.ZeroCopySource) error {
 	}
 	if irregular {
 		return common.ErrIrregularData
+	}
+	if m > MAX_HEADER_MULTI_SIG_KEYS || m > source.Len() {
+		return fmt.Errorf("header signature count %d exceeds limit", m)
 	}
 
 	for i := 0; i < int(m); i++ {
