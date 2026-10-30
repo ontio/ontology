@@ -629,11 +629,13 @@ func (this *BlockSyncMgr) OnBlockReceive(fromID p2pComm.PeerId, blockSize uint32
 	blockHash := block.Hash()
 	log.Tracef("[block-sync] OnBlockReceive Height:%d", height)
 	flightInfo := this.getFlightBlock(blockHash, fromID)
-	if flightInfo != nil {
-		t := (time.Now().UnixNano() - flightInfo.GetStartTime()) / int64(time.Millisecond)
-		s := float32(blockSize) / float32(t) * 1000.0 / 1024.0
-		this.addNewSpeed(fromID, s)
+	if flightInfo == nil {
+		log.Debugf("[block-sync] drop unsolicited block %s from peer %s", blockHash.ToHexString(), fromID.ToHexString())
+		return
 	}
+	t := (time.Now().UnixNano() - flightInfo.GetStartTime()) / int64(time.Millisecond)
+	s := float32(blockSize) / float32(t) * 1000.0 / 1024.0
+	this.addNewSpeed(fromID, s)
 
 	this.delFlightBlock(blockHash)
 	curHeaderHeight := this.ledger.GetCurrentHeaderHeight()
