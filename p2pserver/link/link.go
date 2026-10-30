@@ -192,15 +192,27 @@ func (this *Link) addReqRecord(msg types.Message) {
 		return
 	}
 	now := time.Now().Unix()
-	if len(this.reqRecord) >= common.MAX_REQ_RECORD_SIZE-1 {
-		for id := range this.reqRecord {
-			t := this.reqRecord[id]
-			if int(now-t) > common.REQ_INTERVAL {
+	var dataReq = msg.(*types.DataReq)
+	reqID := fmt.Sprintf("%x%s", dataReq.DataType, dataReq.Hash.ToHexString())
+	if _, exists := this.reqRecord[reqID]; exists {
+		this.reqRecord[reqID] = now
+		return
+	}
+	if len(this.reqRecord) >= common.MAX_REQ_RECORD_SIZE {
+		removed := false
+		for id, timestamp := range this.reqRecord {
+			if int(now-timestamp) > common.REQ_INTERVAL {
 				delete(this.reqRecord, id)
+				removed = true
+				break
+			}
+		}
+		if !removed {
+			for id := range this.reqRecord {
+				delete(this.reqRecord, id)
+				break
 			}
 		}
 	}
-	var dataReq = msg.(*types.DataReq)
-	reqID := fmt.Sprintf("%x%s", dataReq.DataType, dataReq.Hash.ToHexString())
 	this.reqRecord[reqID] = now
 }
