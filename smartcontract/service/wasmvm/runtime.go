@@ -690,11 +690,13 @@ func callContractInner(service *WasmVmService, contractAddress common.Address, i
 		}
 
 		native := &native2.NativeService{
+			Store:       service.Store,
 			CacheDB:     service.CacheDB,
 			InvokeParam: contract,
 			Tx:          service.Tx,
 			Height:      service.Height,
 			Time:        service.Time,
+			BlockHash:   service.BlockHash,
 			ContextRef:  service.ContextRef,
 			ServiceMap:  make(map[string]native2.Handler),
 			PreExec:     service.PreExec,
