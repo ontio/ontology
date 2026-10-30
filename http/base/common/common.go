@@ -597,29 +597,8 @@ func GetContractAllowanceV2(cVersion byte, contractAddr, fromAddr, toAddr common
 }
 
 func GetGasPrice() (gasPrice uint64, height uint32, err error) {
-	start := bactor.GetCurrentBlockHeight()
-	var end uint32 = 0
-	if start > MAX_SEARCH_HEIGHT {
-		end = start - MAX_SEARCH_HEIGHT
-	}
-	for i := start; i >= end; i-- {
-		head, err := bactor.GetHeaderByHeight(i)
-		if err == nil && head.TransactionsRoot != common.UINT256_EMPTY {
-			height = i
-			blk, err := bactor.GetBlockByHeight(i)
-			if err != nil {
-				return 0, 0, err
-			}
-			for _, v := range blk.Transactions {
-				gasPrice += v.GasPrice
-			}
-			gasPrice = gasPrice / uint64(len(blk.Transactions))
-			break
-		}
-	}
-	if gasPrice == 0 {
-		gasPrice = bactor.GetGasPrice()
-	}
+	height = bactor.GetCurrentBlockHeight()
+	gasPrice = bactor.GetGasPrice()
 	return
 }
 
