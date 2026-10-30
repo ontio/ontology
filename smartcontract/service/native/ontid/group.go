@@ -15,6 +15,7 @@
  * You should have received a copy of the GNU Lesser General Public License
  * along with The ontology.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package ontid
 
 import (
@@ -27,7 +28,10 @@ import (
 	"github.com/ontio/ontology/smartcontract/service/native/utils"
 )
 
-const MAX_DEPTH = 8
+const (
+	MAX_DEPTH      = 8
+	MAX_GROUP_SIZE = 100
+)
 
 // Group defines a group control logic
 type Group struct {
@@ -63,7 +67,7 @@ func (g *Group) ToJson() []byte {
 	return j
 }
 
-func rDeserialize(data []byte, depth uint) (*Group, error) {
+func rDeserialize(data []byte, depth uint, remaining *uint64) (*Group, error) {
 	if depth == MAX_DEPTH {
 		return nil, fmt.Errorf("recursion is too deep")
 	}
@@ -76,6 +80,10 @@ func rDeserialize(data []byte, depth uint) (*Group, error) {
 	if err != nil {
 		return nil, fmt.Errorf("error parsing number: %s", err)
 	}
+	if num > *remaining {
+		return nil, fmt.Errorf("group has too many members in total, max is %d", MAX_GROUP_SIZE)
+	}
+	*remaining -= num
 
 	for i := uint64(0); i < num; i++ {
 		m, err := utils.DecodeVarBytes(buf)
@@ -86,7 +94,7 @@ func rDeserialize(data []byte, depth uint) (*Group, error) {
 			g.Members = append(g.Members, m)
 		} else {
 			// parse recursively
-			g1, err := rDeserialize(m, depth+1)
+			g1, err := rDeserialize(m, depth+1, remaining)
 			if err != nil {
 				return nil, fmt.Errorf("error parsing subgroup: %s", err)
 			}
@@ -109,7 +117,8 @@ func rDeserialize(data []byte, depth uint) (*Group, error) {
 }
 
 func deserializeGroup(data []byte) (*Group, error) {
-	return rDeserialize(data, 0)
+	remaining := uint64(MAX_GROUP_SIZE)
+	return rDeserialize(data, 0, &remaining)
 }
 
 func validateMembers(srvc *native.NativeService, g *Group) error {
@@ -180,25 +189,24 @@ func deserializeSigners(data []byte) ([]Signer, error) {
 	return signers, nil
 }
 
-func findSigner(id []byte, signers []Signer) bool {
+func verifyThreshold(g *Group, signers []Signer) bool {
+	signerIDs := make(map[string]struct{}, len(signers))
 	for _, signer := range signers {
-		if bytes.Equal(signer.Id, id) {
-			return true
-		}
+		signerIDs[string(signer.Id)] = struct{}{}
 	}
-	return false
+	return verifyThresholdMembers(g, signerIDs)
 }
 
-func verifyThreshold(g *Group, signers []Signer) bool {
+func verifyThresholdMembers(g *Group, signerIDs map[string]struct{}) bool {
 	var signed uint = 0
 	for _, member := range g.Members {
 		switch t := member.(type) {
 		case []byte:
-			if findSigner(t, signers) {
+			if _, ok := signerIDs[string(t)]; ok {
 				signed += 1
 			}
 		case *Group:
-			if verifyThreshold(t, signers) {
+			if verifyThresholdMembers(t, signerIDs) {
 				signed += 1
 			}
 		default:

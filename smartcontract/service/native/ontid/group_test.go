@@ -155,6 +155,34 @@ func TestDeserializeGroup2(t *testing.T) {
 	}
 }
 
+func TestDeserializeGroupRejectsExcessiveSize(t *testing.T) {
+	sink := common.NewZeroCopySink(nil)
+	utils.EncodeVarUint(sink, MAX_GROUP_SIZE+1)
+	utils.EncodeVarUint(sink, 0)
+
+	_, err := deserializeGroup(sink.Bytes())
+	if err == nil {
+		t.Fatal("deserializeGroup should reject excessive group size")
+	}
+}
+
+func TestDeserializeGroupRejectsExcessiveNestedSize(t *testing.T) {
+	member := []byte("did:ont:ARY2ekof1eCSetcimGdjqyzUYaVDDPVWmw")
+	members := make([]interface{}, 60)
+	for i := range members {
+		members[i] = member
+	}
+	subgroup := &Group{Members: members, Threshold: 1}
+	group := &Group{
+		Members:   []interface{}{subgroup, subgroup},
+		Threshold: 1,
+	}
+
+	if _, err := deserializeGroup(group.Serialize()); err == nil {
+		t.Fatal("deserializeGroup should reject excessive total size across nested groups")
+	}
+}
+
 func TestSigners(t *testing.T) {
 	id0 := []byte("did:ont:ARY2ekof1eCSetcimGdjqyzUYaVDDPVWmw")
 	id1 := []byte("did:ont:ASbxtSqrpmydpjqCUGDiQp2mzsfd4zFArs")
