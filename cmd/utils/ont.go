@@ -25,11 +25,9 @@ import (
 	"fmt"
 	"io"
 	"math/big"
-	"math/rand"
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/laizy/bigint"
 	"github.com/ontio/ontology-crypto/keypair"
@@ -61,11 +59,7 @@ const (
 	ASSET_ONG = "ong"
 )
 
-func init() {
-	rand.Seed(time.Now().UnixNano())
-}
-
-//Return balance of address in base58 code
+// Return balance of address in base58 code
 func GetBalance(address string) (*httpcom.BalanceOfRsp, error) {
 	result, ontErr := sendRpcRequest("getbalance", []interface{}{address})
 	if ontErr != nil {
@@ -116,7 +110,7 @@ func GetAllowance(asset, from, to string) (string, error) {
 	return balance, nil
 }
 
-//Transfer ont|ong from account to another account
+// Transfer ont|ong from account to another account
 func Transfer(gasPrice, gasLimit uint64, signer *account.Account, asset, from, to string, amount uint64) (string, error) {
 	mutable, err := TransferTx(gasPrice, gasLimit, asset, signer.Address.ToBase58(), to, amount)
 	if err != nil {
@@ -316,7 +310,7 @@ func TransferFromTx(gasPrice, gasLimit uint64, asset, sender, from, to string, a
 	return mutableTx, nil
 }
 
-//NewInvokeTransaction return smart contract invoke transaction
+// NewInvokeTransaction return smart contract invoke transaction
 func NewInvokeTransaction(gasPrice, gasLimit uint64, invokeCode []byte) *types.MutableTransaction {
 	invokePayload := &payload.InvokeCode{
 		Code: invokeCode,
@@ -325,7 +319,7 @@ func NewInvokeTransaction(gasPrice, gasLimit uint64, invokeCode []byte) *types.M
 		GasPrice: gasPrice,
 		GasLimit: gasLimit,
 		TxType:   types.InvokeNeo,
-		Nonce:    rand.Uint32(),
+		Nonce:    httpcom.NewRandomNonce(),
 		Payload:  invokePayload,
 		Sigs:     make([]types.Sig, 0, 0),
 	}
@@ -455,7 +449,7 @@ func pubKeysEqual(pks1, pks2 []keypair.PublicKey) bool {
 	return true
 }
 
-//Sign sign return the signature to the data of private key
+// Sign sign return the signature to the data of private key
 func Sign(data []byte, signer *account.Account) ([]byte, error) {
 	s, err := sig.Sign(signer.SigScheme, signer.PrivateKey, data, nil)
 	if err != nil {
@@ -468,7 +462,7 @@ func Sign(data []byte, signer *account.Account) ([]byte, error) {
 	return sigData, nil
 }
 
-//SendRawTransaction send a transaction to ontology network, and return hash of the transaction
+// SendRawTransaction send a transaction to ontology network, and return hash of the transaction
 func SendRawTransaction(tx *types.Transaction) (string, error) {
 	txData := hex.EncodeToString(common.SerializeToBytes(tx))
 	return SendRawTransactionData(txData)
@@ -500,7 +494,7 @@ func PrepareSendRawTransaction(txData string) (*httpcom.PreExecuteResult, error)
 	return preResult, nil
 }
 
-//GetSmartContractEvent return smart contract event execute by invoke transaction by hex string code
+// GetSmartContractEvent return smart contract event execute by invoke transaction by hex string code
 func GetSmartContractEvent(txHash string) (*httpcom.ExecuteNotify, error) {
 	data, ontErr := sendRpcRequest("getsmartcodeevent", []interface{}{txHash})
 	if ontErr != nil {
@@ -699,7 +693,7 @@ func PrepareDeployContract(
 	return PrepareSendRawTransaction(txData)
 }
 
-//Invoke neo vm smart contract. if isPreExec is true, the invoke will not really execute
+// Invoke neo vm smart contract. if isPreExec is true, the invoke will not really execute
 func InvokeNeoVMContract(
 	gasPrice,
 	gasLimit uint64,
@@ -713,7 +707,7 @@ func InvokeNeoVMContract(
 	return InvokeSmartContract(signer, tx)
 }
 
-//Invoke wasm vm smart contract. if isPreExec is true, the invoke will not really execute
+// Invoke wasm vm smart contract. if isPreExec is true, the invoke will not really execute
 func InvokeWasmVMContract(
 	gasPrice,
 	gasLimit uint64,
@@ -727,7 +721,7 @@ func InvokeWasmVMContract(
 	return InvokeSmartContract(signer, tx)
 }
 
-//InvokeSmartContract is low level method to invoke contact.
+// InvokeSmartContract is low level method to invoke contact.
 func InvokeSmartContract(signer *account.Account, tx *types.MutableTransaction) (string, error) {
 	err := SignTransaction(signer, tx)
 	if err != nil {
@@ -775,7 +769,7 @@ func PrepareInvokeCodeNeoVMContract(code []byte) (*httpcom.PreExecuteResult, err
 	return PrepareSendRawTransaction(txData)
 }
 
-//prepare invoke wasm
+// prepare invoke wasm
 func PrepareInvokeWasmVMContract(contractAddress common.Address, params []interface{}) (*httpcom.PreExecuteResult, error) {
 	mutable, err := cutils.NewWasmVMInvokeTransaction(0, 0, contractAddress, params)
 	if err != nil {
@@ -808,7 +802,7 @@ func PrepareInvokeNativeContract(
 	return PrepareSendRawTransaction(txData)
 }
 
-//NewDeployCodeTransaction return a smart contract deploy transaction instance
+// NewDeployCodeTransaction return a smart contract deploy transaction instance
 func NewDeployCodeTransaction(gasPrice, gasLimit uint64, code []byte, vmType payload.VmType,
 	cname, cversion, cauthor, cemail, cdesc string) (*types.MutableTransaction, error) {
 
@@ -819,7 +813,7 @@ func NewDeployCodeTransaction(gasPrice, gasLimit uint64, code []byte, vmType pay
 	tx := &types.MutableTransaction{
 		Version:  VERSION_TRANSACTION,
 		TxType:   types.Deploy,
-		Nonce:    uint32(time.Now().Unix()),
+		Nonce:    httpcom.NewRandomNonce(),
 		Payload:  deployPayload,
 		GasPrice: gasPrice,
 		GasLimit: gasLimit,
@@ -828,12 +822,12 @@ func NewDeployCodeTransaction(gasPrice, gasLimit uint64, code []byte, vmType pay
 	return tx, nil
 }
 
-//ParseNeoVMContractReturnTypeBool return bool value of smart contract execute code.
+// ParseNeoVMContractReturnTypeBool return bool value of smart contract execute code.
 func ParseNeoVMContractReturnTypeBool(hexStr string) (bool, error) {
 	return hexStr == "01", nil
 }
 
-//ParseNeoVMContractReturnTypeInteger return integer value of smart contract execute code.
+// ParseNeoVMContractReturnTypeInteger return integer value of smart contract execute code.
 func ParseNeoVMContractReturnTypeInteger(hexStr string) (int64, error) {
 	data, err := hex.DecodeString(hexStr)
 	if err != nil {
@@ -842,12 +836,12 @@ func ParseNeoVMContractReturnTypeInteger(hexStr string) (int64, error) {
 	return common.BigIntFromNeoBytes(data).Int64(), nil
 }
 
-//ParseNeoVMContractReturnTypeByteArray return []byte value of smart contract execute code.
+// ParseNeoVMContractReturnTypeByteArray return []byte value of smart contract execute code.
 func ParseNeoVMContractReturnTypeByteArray(hexStr string) (string, error) {
 	return hexStr, nil
 }
 
-//ParseNeoVMContractReturnTypeString return string value of smart contract execute code.
+// ParseNeoVMContractReturnTypeString return string value of smart contract execute code.
 func ParseNeoVMContractReturnTypeString(hexStr string) (string, error) {
 	data, err := hex.DecodeString(hexStr)
 	if err != nil {
@@ -872,7 +866,7 @@ func ParseWasmVMContractReturnTypeByteArray(hexStr string) (string, error) {
 	return common.ToHexString(bs), nil
 }
 
-//ParseWasmVMContractReturnTypeString return string value of smart contract execute code.
+// ParseWasmVMContractReturnTypeString return string value of smart contract execute code.
 func ParseWasmVMContractReturnTypeString(hexStr string) (string, error) {
 	hexbs, err := common.HexToBytes(hexStr)
 	if err != nil {
@@ -889,7 +883,7 @@ func ParseWasmVMContractReturnTypeString(hexStr string) (string, error) {
 	return data, nil
 }
 
-//ParseWasmVMContractReturnTypeInteger return integer value of smart contract execute code.
+// ParseWasmVMContractReturnTypeInteger return integer value of smart contract execute code.
 func ParseWasmVMContractReturnTypeInteger(hexStr string) (int64, error) {
 	hexbs, err := common.HexToBytes(hexStr)
 	if err != nil {
@@ -900,7 +894,7 @@ func ParseWasmVMContractReturnTypeInteger(hexStr string) (int64, error) {
 	return int64(res), err
 }
 
-//ParseWasmVMContractReturnTypeBool return bool value of smart contract execute code.
+// ParseWasmVMContractReturnTypeBool return bool value of smart contract execute code.
 func ParseWasmVMContractReturnTypeBool(hexStr string) (bool, error) {
 	hexbs, err := common.HexToBytes(hexStr)
 	if err != nil {

@@ -21,6 +21,8 @@ package common
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -648,11 +650,19 @@ func NewSmartContractTransaction(gasPrice, gasLimit uint64, invokeCode []byte) (
 		GasPrice: gasPrice,
 		GasLimit: gasLimit,
 		TxType:   types.InvokeNeo,
-		Nonce:    uint32(time.Now().Unix()),
+		Nonce:    NewRandomNonce(),
 		Payload:  invokePayload,
 		Sigs:     nil,
 	}
 	return tx, nil
+}
+
+func NewRandomNonce() uint32 {
+	var nonce [4]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return uint32(time.Now().UnixNano())
+	}
+	return binary.LittleEndian.Uint32(nonce[:])
 }
 
 // BuildNeoVMInvokeCode build NeoVM Invoke code for params
