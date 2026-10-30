@@ -496,6 +496,9 @@ func GetNativeTokenBalance(cVersion byte, contractAddres []common.Address, accAd
 }
 
 func GetOep4ContractBalance(contractAddr common.Address, accAddr []common.Address, atomic bool) ([]string, uint32, error) {
+	if len(accAddr) == 0 || len(accAddr) > MAX_BATCH_BALANCE_ADDRESSES {
+		return nil, 0, fmt.Errorf("address count must be between 1 and %d", MAX_BATCH_BALANCE_ADDRESSES)
+	}
 	txes := make([]*types.Transaction, 0, len(accAddr))
 	var mutable *types.MutableTransaction
 	var err error
