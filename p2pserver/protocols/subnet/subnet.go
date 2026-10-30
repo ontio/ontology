@@ -222,6 +222,12 @@ func (self *SubNet) OnMembersResponse(ctx *p2p.Context, msg *types.SubnetMembers
 
 	updated := false
 	for _, info := range msg.Members {
+		if info.Addr == "" || !self.gov.IsGovNode(info.PubKey) {
+			continue
+		}
+		if len(self.members) >= types.MAX_SUBNET_MEMBERS {
+			break
+		}
 		if self.members[info.Addr] == nil {
 			updated = true
 			self.members[info.Addr] = &MemberStatus{
