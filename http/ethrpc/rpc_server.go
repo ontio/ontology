@@ -54,6 +54,8 @@ var (
 func StartEthServer(txpool *tp.TXPoolServer) error {
 	log.SetDefault(log.NewLogger(utils.NewOntLogHandler()))
 	server := rpc.NewServer()
+	server.SetBatchLimits(100, 10<<20)
+	server.SetHTTPBodyLimit(1 << 20)
 	if err := server.RegisterName("eth", eth.NewEthereumAPI(txpool)); err != nil {
 		return err
 	}
