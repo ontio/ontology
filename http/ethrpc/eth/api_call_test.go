@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/rpc"
 	types2 "github.com/ontio/ontology/http/ethrpc/types"
 )
 
@@ -53,5 +54,25 @@ func TestCheckCallParamsAcceptsLatestAndPending(t *testing.T) {
 	empty := map[common.Address]types2.Account{}
 	if err := checkCallParams(types2.LatestBlockNumber, &empty); err != nil {
 		t.Errorf("empty state overrides should be accepted, got %v", err)
+	}
+}
+func TestStateQueriesRejectHistoricalBlocks(t *testing.T) {
+	if err := checkSupportedStateBlockNumber(types2.LatestBlockNumber); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkSupportedStateBlockNumber(types2.PendingBlockNumber); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkSupportedStateBlockNumber(types2.BlockNumber(1)); err == nil {
+		t.Fatal("historical block number must be rejected")
+	}
+	if err := checkSupportedBlockRef(rpc.BlockNumberOrHashWithNumber(rpc.LatestBlockNumber)); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkSupportedBlockRef(rpc.BlockNumberOrHashWithNumber(rpc.BlockNumber(1))); err == nil {
+		t.Fatal("historical block reference must be rejected")
+	}
+	if err := checkSupportedBlockRef(rpc.BlockNumberOrHashWithHash(common.Hash{1}, false)); err == nil {
+		t.Fatal("block hash reference must be rejected")
 	}
 }

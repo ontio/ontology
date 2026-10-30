@@ -81,8 +81,11 @@ func (api *EthereumAPI) BlockNumber() (hexutil.Uint64, error) {
 	return hexutil.Uint64(height), nil
 }
 
-func (api *EthereumAPI) GetBalance(address common.Address, _ rpc.BlockNumberOrHash) (*hexutil.Big, error) {
+func (api *EthereumAPI) GetBalance(address common.Address, blockNumber rpc.BlockNumberOrHash) (*hexutil.Big, error) {
 	log.Debugf("eth_getBalance address %v", address.Hex())
+	if err := checkSupportedBlockRef(blockNumber); err != nil {
+		return nil, err
+	}
 	balance, err := getOngBalance(address)
 	if err != nil {
 		return (*hexutil.Big)(big.NewInt(0)), err
@@ -146,11 +149,17 @@ func (api *EthereumAPI) Accounts() ([]common.Address, error) {
 
 func (api *EthereumAPI) GetStorageAt(address common.Address, key string, blockNum types2.BlockNumber) (hexutil.Bytes, error) {
 	log.Debugf("eth_getStorageAt address %v, key %s, blockNum %v", address.Hex(), key, blockNum)
+	if err := checkSupportedStateBlockNumber(blockNum); err != nil {
+		return nil, err
+	}
 	return bactor.GetEthStorage(address, common.HexToHash(key))
 }
 
 func (api *EthereumAPI) GetTransactionCount(address common.Address, blockNum types2.BlockNumber) (*hexutil.Uint64, error) {
 	log.Debugf("eth_getTransactionCount address %v, blockNum %v", address.Hex(), blockNum)
+	if err := checkSupportedStateBlockNumber(blockNum); err != nil {
+		return nil, err
+	}
 	addr := utils2.EthToOntAddr(address)
 	if nonce := api.txpool.Nonce(addr); blockNum.IsPending() && nonce != 0 {
 		n := hexutil.Uint64(nonce)
@@ -200,6 +209,9 @@ func (api *EthereumAPI) GetUncleCountByBlockNumber(number int64) hexutil.Uint {
 
 func (api *EthereumAPI) GetCode(address common.Address, blockNumber types2.BlockNumber) (hexutil.Bytes, error) {
 	log.Debugf("eth_getCode address %s, blockNumber %v", address.Hex(), blockNumber)
+	if err := checkSupportedStateBlockNumber(blockNumber); err != nil {
+		return nil, err
+	}
 	account, err := bactor.GetEthAccount(address)
 	if err != nil {
 		return nil, err
@@ -297,6 +309,24 @@ func checkCallParams(blockNumber types2.BlockNumber, stateOverride *map[common.A
 	}
 	if stateOverride != nil && len(*stateOverride) > 0 {
 		return fmt.Errorf("eth_call state overrides are not supported")
+	}
+	return nil
+}
+
+func checkSupportedStateBlockNumber(blockNumber types2.BlockNumber) error {
+	if !blockNumber.IsLatest() && !blockNumber.IsPending() {
+		return fmt.Errorf("historical state is not supported, got block %v", blockNumber)
+	}
+	return nil
+}
+
+func checkSupportedBlockRef(blockNumber rpc.BlockNumberOrHash) error {
+	number, ok := blockNumber.Number()
+	if !ok {
+		return fmt.Errorf("historical state queries by block hash are not supported")
+	}
+	if number != rpc.LatestBlockNumber && number != rpc.PendingBlockNumber {
+		return fmt.Errorf("historical state is not supported, got block %v", number)
 	}
 	return nil
 }
