@@ -51,6 +51,7 @@ import (
 
 const MAX_SEARCH_HEIGHT uint32 = 100
 const MAX_REQUEST_BODY_SIZE = 1 << 20
+const MAX_BATCH_BALANCE_ADDRESSES = 100
 
 type BalanceOfRsp struct {
 	Ont    string `json:"ont"`
@@ -357,6 +358,9 @@ func GetBalanceV2(address common.Address) (*BalanceOfRsp, error) {
 }
 
 func GetBalancesV2(addrs []string) (*BalancesOfRsp, error) {
+	if len(addrs) == 0 || len(addrs) > MAX_BATCH_BALANCE_ADDRESSES {
+		return nil, fmt.Errorf("address count must be between 1 and %d", MAX_BATCH_BALANCE_ADDRESSES)
+	}
 	resp := &BalancesOfRsp{
 		NativeTokens: make([]NativeTokenBalance, len(addrs)),
 	}
