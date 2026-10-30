@@ -79,7 +79,8 @@ func extractEthLog(rawNotify []*event.ExecuteNotify, blk *types.Block) []*types2
 func genEthLog(rawNotify *event.ExecuteNotify, blk *types.Block) []*types2.Log {
 	var res []*types2.Log
 	txHash := rawNotify.TxHash
-	ethHash := utils.OntToEthHash(txHash)
+	ethTxHash := utils.OntToEthHash(txHash)
+	ethBlockHash := utils.OntToEthHash(blk.Hash())
 	for idx, n := range rawNotify.Notify {
 		storageLog, err := event.NotifyEventInfoToEvmLog(n)
 		if err != nil {
@@ -91,9 +92,9 @@ func genEthLog(rawNotify *event.ExecuteNotify, blk *types.Block) []*types2.Log {
 				Topics:      storageLog.Topics,
 				Data:        storageLog.Data,
 				BlockNumber: uint64(blk.Header.Height),
-				TxHash:      utils.OntToEthHash(txHash),
+				TxHash:      ethTxHash,
 				TxIndex:     uint(rawNotify.TxIndex),
-				BlockHash:   ethHash,
+				BlockHash:   ethBlockHash,
 				Index:       uint(idx),
 				Removed:     false,
 			})
