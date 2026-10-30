@@ -158,10 +158,10 @@ func importBlocks(ctx *cli.Context) error {
 		}
 		var crossMsgCompressData []byte
 		if crossMsgSize != 0 {
-			crossMsgCompressData = make([]byte, size)
+			crossMsgCompressData = make([]byte, crossMsgSize)
 			_, err = io.ReadFull(fReader, crossMsgCompressData)
 			if err != nil {
-				return fmt.Errorf("read block data height:%d error:%s", i, err)
+				return fmt.Errorf("read cross chain message height:%d error:%s", i, err)
 			}
 		}
 		if i <= currBlockHeight {
