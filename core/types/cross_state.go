@@ -26,6 +26,7 @@ import (
 
 const (
 	CURR_CROSS_STATES_VERSION = 0
+	MAX_CROSS_CHAIN_SIG_COUNT = 1024
 )
 
 type CrossChainMsg struct {
@@ -70,7 +71,10 @@ func (this *CrossChainMsg) Deserialization(source *common.ZeroCopySource) error 
 	if irr || eof {
 		return fmt.Errorf("CrossChainMsg, deserialization read sigData lenght error")
 	}
-	var sigData [][]byte
+	if sigLen > MAX_CROSS_CHAIN_SIG_COUNT || sigLen > source.Len() {
+		return fmt.Errorf("CrossChainMsg, invalid sigData length: %d", sigLen)
+	}
+	sigData := make([][]byte, 0, int(sigLen))
 	for i := 0; i < int(sigLen); i++ {
 		v, _, irr, eof := source.NextVarBytes()
 		if irr || eof {

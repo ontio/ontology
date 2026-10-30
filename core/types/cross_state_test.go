@@ -47,3 +47,16 @@ func TestCrossState(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, *msg, msg1)
 }
+
+func TestCrossStateRejectsExcessiveSignatureCount(t *testing.T) {
+	sink := common.NewZeroCopySink(nil)
+	sink.WriteByte(CURR_CROSS_STATES_VERSION)
+	sink.WriteUint32(1)
+	sink.WriteHash(common.UINT256_EMPTY)
+	sink.WriteVarUint(MAX_CROSS_CHAIN_SIG_COUNT + 1)
+
+	var msg CrossChainMsg
+	if err := msg.Deserialization(common.NewZeroCopySource(sink.Bytes())); err == nil {
+		t.Fatal("excessive signature count must be rejected")
+	}
+}
