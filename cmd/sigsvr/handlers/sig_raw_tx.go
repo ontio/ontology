@@ -57,6 +57,11 @@ func SigRawTransaction(req *clisvrcom.CliRpcRequest, resp *clisvrcom.CliRpcRespo
 		resp.ErrorCode = clisvrcom.CLIERR_INVALID_TX
 		return
 	}
+	if tmpTx.IsEipTx() {
+		log.Infof("Cli Qid:%s SigRawTransaction does not support EIP-155 transactions", req.Qid)
+		resp.ErrorCode = clisvrcom.CLIERR_INVALID_TX
+		return
+	}
 	mutable := tmpTx.IntoMutable()
 	signer, err := req.GetAccount()
 	if err != nil {

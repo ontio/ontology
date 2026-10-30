@@ -66,6 +66,11 @@ func SigMutilRawTransaction(req *clisvrcom.CliRpcRequest, resp *clisvrcom.CliRpc
 		resp.ErrorCode = clisvrcom.CLIERR_INVALID_TX
 		return
 	}
+	if tmpTx.IsEipTx() {
+		log.Infof("Cli Qid:%s SigMutilRawTransaction does not support EIP-155 transactions", req.Qid)
+		resp.ErrorCode = clisvrcom.CLIERR_INVALID_TX
+		return
+	}
 	mutTx := tmpTx.IntoMutable()
 
 	pubKeys := make([]keypair.PublicKey, 0, len(rawReq.PubKeys))
