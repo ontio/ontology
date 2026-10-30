@@ -88,7 +88,7 @@ SUBCOMMANDS:
 {{end}}{{end}}`
 )
 
-//flagGroup is a collection of flags belonging to a single topic.
+// flagGroup is a collection of flags belonging to a single topic.
 type flagGroup struct {
 	Name  string
 	Flags []cli.Flag
@@ -461,7 +461,7 @@ func PrintJsonData(data []byte) {
 		PrintErrorMsg("json.Indent error:%s", err)
 		return
 	}
-	PrintInfoMsg(out.String())
+	fmt.Print(out.String(), "\n")
 }
 
 func PrintJsonObject(obj interface{}) {
