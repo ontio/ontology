@@ -18,9 +18,13 @@
 package connect_controller
 
 import (
+	"context"
 	"net"
 	"sort"
+	"time"
 )
+
+const reservedPeerDNSLookupTimeout = 3 * time.Second
 
 type StaticReserveFilter struct {
 	//format: host or ip
@@ -51,7 +55,9 @@ func (self *StaticReserveFilter) Contains(remoteIPPort string) bool {
 	}
 	// we don't load domain in start because we consider domain's A/AAAA record may change sometimes
 	for _, curIPOrName := range self.ReservedPeers {
-		curIPs, err := net.LookupHost(curIPOrName)
+		ctx, cancel := context.WithTimeout(context.Background(), reservedPeerDNSLookupTimeout)
+		curIPs, err := net.DefaultResolver.LookupHost(ctx, curIPOrName)
+		cancel()
 		if err != nil {
 			continue
 		}
