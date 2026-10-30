@@ -19,11 +19,14 @@
 package types
 
 import (
+	"fmt"
 	"io"
 
 	"github.com/ontio/ontology/common"
 	ncomm "github.com/ontio/ontology/p2pserver/common"
 )
+
+const MAX_FIND_NODE_RESPONSE_PEERS = 64
 
 type FindNodeReq struct {
 	TargetID ncomm.PeerId
@@ -90,6 +93,9 @@ func (resp *FindNodeResp) Deserialization(source *common.ZeroCopySource) error {
 	numCloser, eof := source.NextUint32()
 	if eof {
 		return io.ErrUnexpectedEOF
+	}
+	if numCloser > MAX_FIND_NODE_RESPONSE_PEERS {
+		return fmt.Errorf("findnode response contains %d peers, maximum is %d", numCloser, MAX_FIND_NODE_RESPONSE_PEERS)
 	}
 
 	for i := 0; i < int(numCloser); i++ {

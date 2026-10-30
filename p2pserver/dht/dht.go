@@ -26,13 +26,13 @@ import (
 	kb "github.com/ontio/ontology/p2pserver/dht/kbucket"
 )
 
-// Pool size is the number of nodes used for group find/set RPC calls
+// PoolSize is the number of nodes used for group find/set RPC calls
 var PoolSize = 6
 
-// K is the maximum number of requests to perform before returning failure.
+// KValue is the maximum number of requests to perform before returning failure.
 var KValue = 20
 
-// Alpha is the concurrency factor for asynchronous requests.
+// AlphaValue is the concurrency factor for asynchronous requests.
 var AlphaValue = 3
 
 type DHT struct {

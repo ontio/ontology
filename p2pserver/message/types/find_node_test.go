@@ -20,6 +20,7 @@ package types
 import (
 	"testing"
 
+	oComm "github.com/ontio/ontology/common"
 	"github.com/ontio/ontology/p2pserver/common"
 )
 
@@ -44,4 +45,21 @@ func TestFindNodeResponse(t *testing.T) {
 	resp.Success = true
 
 	MessageTest(t, &resp)
+}
+
+func TestFindNodeResponseRejectsExcessivePeers(t *testing.T) {
+	sink := oComm.NewZeroCopySink(nil)
+	sink.WriteUint32(MAX_FIND_NODE_RESPONSE_PEERS + 1)
+
+	// TargetID, success and address precede the closer-peer count.
+	prefix := oComm.NewZeroCopySink(nil)
+	prefix.WriteAddress(oComm.ADDRESS_EMPTY)
+	prefix.WriteBool(false)
+	prefix.WriteString("")
+	payload := append(prefix.Bytes(), sink.Bytes()...)
+
+	var resp FindNodeResp
+	if err := resp.Deserialization(oComm.NewZeroCopySource(payload)); err == nil {
+		t.Fatal("excessive findnode response peers must be rejected")
+	}
 }
