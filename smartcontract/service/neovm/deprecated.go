@@ -53,6 +53,9 @@ func BlockChainGetHeader(service *NeoVmService, engine *vm.Executor) error {
 	} else {
 		return errors.NewErr("[BlockChainGetHeader] data invalid.")
 	}
+	if header == nil {
+		return errors.NewErr("[BlockChainGetHeader] header not found.")
+	}
 
 	err = engine.EvalStack.PushAsInteropValue(header)
 	if err != nil {
@@ -88,6 +91,9 @@ func BlockChainGetBlock(service *NeoVmService, engine *vm.Executor) error {
 		}
 	} else {
 		return errors.NewErr("[BlockChainGetBlock] data invalid.")
+	}
+	if block == nil {
+		return errors.NewErr("[BlockChainGetBlock] block not found.")
 	}
 	err = engine.EvalStack.PushAsInteropValue(block)
 	if err != nil {
