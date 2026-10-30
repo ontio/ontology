@@ -23,9 +23,9 @@ import (
 	"compress/zlib"
 	"fmt"
 	"io"
-	"io/ioutil"
 
 	"github.com/ontio/ontology/common/serialization"
+	p2pcommon "github.com/ontio/ontology/p2pserver/common"
 )
 
 const (
@@ -150,5 +150,12 @@ func ZLibDecompress(data []byte) ([]byte, error) {
 	}
 	defer zlibReader.Close()
 
-	return ioutil.ReadAll(zlibReader)
+	decompressed, err := io.ReadAll(io.LimitReader(zlibReader, p2pcommon.MAX_MSG_LEN+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(decompressed) > p2pcommon.MAX_MSG_LEN {
+		return nil, fmt.Errorf("decompressed block exceeds %d bytes", p2pcommon.MAX_MSG_LEN)
+	}
+	return decompressed, nil
 }

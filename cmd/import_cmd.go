@@ -33,8 +33,11 @@ import (
 	"github.com/ontio/ontology/core/genesis"
 	"github.com/ontio/ontology/core/ledger"
 	"github.com/ontio/ontology/core/types"
+	p2pcommon "github.com/ontio/ontology/p2pserver/common"
 	"github.com/urfave/cli"
 )
+
+const maxCompressedImportSize = 2 * p2pcommon.MAX_MSG_LEN
 
 var ImportCommand = cli.Command{
 	Name:      "import",
@@ -138,6 +141,9 @@ func importBlocks(ctx *cli.Context) error {
 		if err != nil {
 			return fmt.Errorf("read block size:%d error:%s", i, err)
 		}
+		if size > maxCompressedImportSize {
+			return fmt.Errorf("compressed block size:%d exceeds maximum:%d", size, maxCompressedImportSize)
+		}
 		compressData := make([]byte, size)
 		_, err = io.ReadFull(fReader, compressData)
 		if err != nil {
@@ -146,6 +152,9 @@ func importBlocks(ctx *cli.Context) error {
 		crossMsgSize, err := serialization.ReadUint32(fReader)
 		if err != nil {
 			return fmt.Errorf("read cross chain msg height:%d error:%s", i, err)
+		}
+		if crossMsgSize > maxCompressedImportSize {
+			return fmt.Errorf("compressed cross chain message size:%d exceeds maximum:%d", crossMsgSize, maxCompressedImportSize)
 		}
 		var crossMsgCompressData []byte
 		if crossMsgSize != 0 {
