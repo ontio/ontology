@@ -48,10 +48,8 @@ const (
 	DEFAULT_WALLET_FILE_NAME = "./wallet.dat"
 	MIN_GEN_BLOCK_TIME       = 2
 	DEFAULT_GEN_BLOCK_TIME   = 6
-	SOLO_MIN_NODE_NUM        = 1 //min node number of solo consensus
 	VBFT_MIN_NODE_NUM        = 4 //min node number of vbft consensus
 
-	CONSENSUS_TYPE_SOLO = "solo"
 	CONSENSUS_TYPE_VBFT = "vbft"
 
 	DEFAULT_LOG_LEVEL                       = log.InfoLog
@@ -91,22 +89,18 @@ const (
 const (
 	NETWORK_ID_MAIN_NET      = 1
 	NETWORK_ID_POLARIS_NET   = 2
-	NETWORK_ID_SOLO_NET      = 3
 	NETWORK_NAME_MAIN_NET    = "ontology"
 	NETWORK_NAME_POLARIS_NET = "polaris"
-	NETWORK_NAME_SOLO_NET    = "testmode"
 )
 
 var NETWORK_MAGIC = map[uint32]uint32{
 	NETWORK_ID_MAIN_NET:    constants.NETWORK_MAGIC_MAINNET, //Network main
 	NETWORK_ID_POLARIS_NET: constants.NETWORK_MAGIC_POLARIS, //Network polaris
-	NETWORK_ID_SOLO_NET:    0,                               //Network solo
 }
 
 var NETWORK_NAME = map[uint32]string{
 	NETWORK_ID_MAIN_NET:    NETWORK_NAME_MAIN_NET,
 	NETWORK_ID_POLARIS_NET: NETWORK_NAME_POLARIS_NET,
-	NETWORK_ID_SOLO_NET:    NETWORK_NAME_SOLO_NET,
 }
 
 func GetNetworkMagic(id uint32) uint32 {
@@ -120,7 +114,6 @@ func GetNetworkMagic(id uint32) uint32 {
 var Eip155ChainID = map[uint32]uint32{
 	NETWORK_ID_MAIN_NET:    constants.EIP155_CHAINID_MAINNET, //Network main
 	NETWORK_ID_POLARIS_NET: constants.EIP155_CHAINID_POLARIS, //Network polaris
-	NETWORK_ID_SOLO_NET:    12345,                            //Network solo
 }
 
 func GetEip155ChainID(id uint32) uint32 {
@@ -135,7 +128,6 @@ func GetEip155ChainID(id uint32) uint32 {
 var STATE_HASH_CHECK_HEIGHT = map[uint32]uint32{
 	NETWORK_ID_MAIN_NET:    constants.STATE_HASH_HEIGHT_MAINNET, //Network main
 	NETWORK_ID_POLARIS_NET: constants.STATE_HASH_HEIGHT_POLARIS, //Network polaris
-	NETWORK_ID_SOLO_NET:    0,                                   //Network solo
 }
 
 func GetStateHashCheckHeight(id uint32) uint32 {
@@ -145,7 +137,6 @@ func GetStateHashCheckHeight(id uint32) uint32 {
 var OPCODE_HASKEY_ENABLE_HEIGHT = map[uint32]uint32{
 	NETWORK_ID_MAIN_NET:    constants.OPCODE_HEIGHT_UPDATE_FIRST_MAINNET, //Network main
 	NETWORK_ID_POLARIS_NET: constants.OPCODE_HEIGHT_UPDATE_FIRST_POLARIS, //Network polaris
-	NETWORK_ID_SOLO_NET:    0,                                            //Network solo
 }
 
 func GetOpcodeUpdateCheckHeight(id uint32) uint32 {
@@ -155,7 +146,6 @@ func GetOpcodeUpdateCheckHeight(id uint32) uint32 {
 var GAS_ROUND_TUNE_HEIGHT = map[uint32]uint32{
 	NETWORK_ID_MAIN_NET:    constants.GAS_ROUND_TUNE_HEIGHT_MAINNET, //Network main
 	NETWORK_ID_POLARIS_NET: constants.GAS_ROUND_TUNE_HEIGHT_POLARIS, //Network polaris
-	NETWORK_ID_SOLO_NET:    0,                                       //Network solo
 }
 
 func GetGasRoundTuneHeight(id uint32) uint32 {
@@ -417,7 +407,6 @@ var PolarisConfig = &GenesisConfig{
 			},
 		},
 	},
-	SOLO: &SOLOConfig{},
 }
 
 var MainNetConfig = &GenesisConfig{
@@ -479,7 +468,6 @@ var MainNetConfig = &GenesisConfig{
 			},
 		},
 	},
-	SOLO: &SOLOConfig{},
 }
 
 var DefConfig = NewOntologyConfig()
@@ -488,7 +476,6 @@ type GenesisConfig struct {
 	SeedList      []string
 	ConsensusType string
 	VBFT          *VBFTConfig
-	SOLO          *SOLOConfig
 }
 
 func NewGenesisConfig() *GenesisConfig {
@@ -496,7 +483,6 @@ func NewGenesisConfig() *GenesisConfig {
 		SeedList:      make([]string, 0),
 		ConsensusType: CONSENSUS_TYPE_VBFT,
 		VBFT:          &VBFTConfig{},
-		SOLO:          &SOLOConfig{},
 	}
 }
 
@@ -678,11 +664,6 @@ func (this *VBFTPeerStakeInfo) Deserialization(source *common.ZeroCopySource) er
 	return nil
 }
 
-type SOLOConfig struct {
-	GenBlockTime uint
-	Bookkeepers  []string
-}
-
 type CommonConfig struct {
 	LogLevel       uint
 	NodeType       string
@@ -820,16 +801,12 @@ func NewOntologyConfig() *OntologyConfig {
 }
 
 func (this *OntologyConfig) GetBookkeepers() ([]keypair.PublicKey, error) {
-	var bookKeepers []string
-	switch this.Genesis.ConsensusType {
-	case CONSENSUS_TYPE_VBFT:
-		for _, peer := range this.Genesis.VBFT.Peers {
-			bookKeepers = append(bookKeepers, peer.PeerPubkey)
-		}
-	case CONSENSUS_TYPE_SOLO:
-		bookKeepers = this.Genesis.SOLO.Bookkeepers
-	default:
+	if this.Genesis.ConsensusType != CONSENSUS_TYPE_VBFT {
 		return nil, fmt.Errorf("Does not support %s consensus", this.Genesis.ConsensusType)
+	}
+	bookKeepers := make([]string, 0, len(this.Genesis.VBFT.Peers))
+	for _, peer := range this.Genesis.VBFT.Peers {
+		bookKeepers = append(bookKeepers, peer.PeerPubkey)
 	}
 
 	pubKeys := make([]keypair.PublicKey, 0, len(bookKeepers))
@@ -871,16 +848,10 @@ func (this *OntologyConfig) GetDefaultNetworkId() (uint32, error) {
 }
 
 func (this *OntologyConfig) getDefNetworkIDFromGenesisConfig(genCfg *GenesisConfig) (uint32, error) {
-	var configData []byte
-	var err error
-	switch this.Genesis.ConsensusType {
-	case CONSENSUS_TYPE_VBFT:
-		configData, err = json.Marshal(genCfg.VBFT)
-	case CONSENSUS_TYPE_SOLO:
-		return NETWORK_ID_SOLO_NET, nil
-	default:
+	if this.Genesis.ConsensusType != CONSENSUS_TYPE_VBFT {
 		return 0, fmt.Errorf("unknown consensus type:%s", this.Genesis.ConsensusType)
 	}
+	configData, err := json.Marshal(genCfg.VBFT)
 	if err != nil {
 		return 0, fmt.Errorf("json.Marshal error:%s", err)
 	}

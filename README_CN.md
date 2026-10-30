@@ -24,7 +24,6 @@ Ontology MainNet 已经在2018年6月30日成功上线。<br>
 * [运行ontology](#运行ontology)
     * [主网同步节点](#主网同步节点)
     * [公开测试网Polaris同步节点](#公开测试网polaris同步节点)
-    * [测试模式](#测试模式)
     * [使用docker运行](#使用docker运行)
 * [使用示例](#使用示例)
     * [ONT转账调用示例](#ont转账调用示例)
@@ -90,24 +89,6 @@ $ make all
 ./ontology --networkid 2
 ```
 然后你可以连接上公共测试网了。
-
-### 测试模式
-
-在单机上创建一个目录，在目录下存放以下文件：
-- 节点程序`ontology`
-- 钱包文件`wallet.dat` （注：`wallet.dat`可通过`./ontology account add -d`生成）
-
-使用命令 `$ ./ontology --testmode` 即可启动单机版的测试网络。
-
-单机配置的例子如下：
-- 目录结构
-
-    ```shell
-    $ tree
-    └── node
-        ├── ontology
-        └── wallet.dat
-    ```
 
 ### 使用docker运行
 

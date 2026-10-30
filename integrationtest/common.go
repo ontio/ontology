@@ -42,6 +42,9 @@ import (
 	"github.com/ontio/ontology/core/signature"
 	"github.com/ontio/ontology/core/types"
 	cutils "github.com/ontio/ontology/core/utils"
+	"github.com/ontio/ontology/smartcontract/service/native"
+	"github.com/ontio/ontology/smartcontract/service/native/ont"
+	nutils "github.com/ontio/ontology/smartcontract/service/native/utils"
 )
 
 func NewLedger() (*ledger.Ledger, *account.Account) {
@@ -55,15 +58,27 @@ func NewLedger() (*ledger.Ledger, *account.Account) {
 	log.Trace("Node version: ", config.Version)
 
 	acct := account.NewAccount("")
-	buf := keypair.SerializePublicKey(acct.PublicKey)
-	config.DefConfig.Genesis.ConsensusType = "solo"
-	config.DefConfig.Genesis.SOLO.GenBlockTime = 3
-	config.DefConfig.Genesis.SOLO.Bookkeepers = []string{hex.EncodeToString(buf)}
+	config.DefConfig.Genesis = config.MainNetConfig
 	config.DefConfig.P2PNode.NetworkId = 3
 
 	bookkeepers := []keypair.PublicKey{acct.PublicKey}
 	//Init event hub
 	//events.Init()
+
+	registerOng := native.Contracts[nutils.OngContractAddress]
+	native.Contracts[nutils.OngContractAddress] = func(service *native.NativeService) {
+		registerOng(service)
+		service.Register(ont.INIT_NAME, func(service *native.NativeService) ([]byte, error) {
+			contract := service.ContextRef.CurrentContext().ContractAddress
+			amount := nutils.GenUInt64StorageItem(constants.ONG_TOTAL_SUPPLY)
+			service.CacheDB.Put(ont.GenTotalSupplyKey(contract), amount.ToArray())
+			service.CacheDB.Put(ont.GenBalanceKey(contract, acct.Address), amount.ToArray())
+			return nutils.BYTE_TRUE, nil
+		})
+	}
+	defer func() {
+		native.Contracts[nutils.OngContractAddress] = registerOng
+	}()
 
 	log.Info("1. Loading the Ledger")
 	genblock, err := genesis.BuildGenesisBlock(bookkeepers, config.DefConfig.Genesis)

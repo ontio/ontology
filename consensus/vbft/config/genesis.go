@@ -112,7 +112,7 @@ func genConsensusPayload(cfg *config.VBFTConfig, txhash common.Uint256, height u
 	return json.Marshal(vbftBlockInfo)
 }
 
-//GenesisChainConfig return chainconfig
+// GenesisChainConfig return chainconfig
 func GenesisChainConfig(conf *config.VBFTConfig, peers []*config.VBFTPeerStakeInfo, txhash common.Uint256, height uint32) (*ChainConfig, error) {
 	sort.SliceStable(peers, func(i, j int) bool {
 		if peers[i].InitPos > peers[j].InitPos {
@@ -195,11 +195,8 @@ func GenesisChainConfig(conf *config.VBFTConfig, peers []*config.VBFTPeerStakeIn
 }
 
 func GenesisConsensusPayload(txhash common.Uint256, height uint32) ([]byte, error) {
-	consensusType := strings.ToLower(config.DefConfig.Genesis.ConsensusType)
-
-	switch consensusType {
-	case "vbft":
-		return genConsensusPayload(config.DefConfig.Genesis.VBFT, txhash, height)
+	if strings.ToLower(config.DefConfig.Genesis.ConsensusType) != config.CONSENSUS_TYPE_VBFT {
+		return nil, nil
 	}
-	return nil, nil
+	return genConsensusPayload(config.DefConfig.Genesis.VBFT, txhash, height)
 }

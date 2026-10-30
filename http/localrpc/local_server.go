@@ -42,8 +42,6 @@ func StartLocalServer() error {
 
 	rpcMux.HandleFunc("getneighbor", GetNeighbor)
 	rpcMux.HandleFunc("getnodestate", GetNodeState)
-	rpcMux.HandleFunc("startconsensus", StartConsensus)
-	rpcMux.HandleFunc("stopconsensus", StopConsensus)
 	rpcMux.HandleFunc("setdebuginfo", SetDebugInfo)
 
 	mux := http.NewServeMux()

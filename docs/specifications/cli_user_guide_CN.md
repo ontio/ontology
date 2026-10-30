@@ -14,13 +14,11 @@ Ontology cli 是Ontology命令行客户端，用于启动和管理Ontology节点
 			* [1.1.5 RPC 服务器参数](#115-rpc-服务器参数)
 			* [1.1.6 Restful 服务器参数](#116-restful-服务器参数)
 			* [1.1.7 Web socket服务器参数](#117-web-socket服务器参数)
-			* [1.1.8 测试模式参数](#118-测试模式参数)
-			* [1.1.9 交易参数](#119-交易参数)
+			* [1.1.8 交易参数](#118-交易参数)
 		* [1.2 节点部署](#12-节点部署)
 			* [1.2.1 主网记账节点部署](#121-主网记账节点部署)
 			* [1.2.2 主网同步节点部署](#122-主网同步节点部署)
 			* [1.2.3 部署测试网Polaris的同步节点](#123-部署测试网polaris的同步节点)
-			* [1.2.4 本地测试网部署](#124-本地测试网部署)
 	* [2、钱包管理](#2-钱包管理)
 		* [2.1 添加账户](#21-添加账户)
 			* [2.1.1 添加账户参数](#211-添加账户参数)
@@ -129,7 +127,7 @@ max-tx-in-block 参数用于设置区块最大的交易数量。默认值是5000
 #### 1.1.4 P2P网络参数
 
 --networkid
-networkid 参数用于指定网络ID，networkid不同将无法连接到区块链网络中。1:主网, 2:polaris测试网络, 3:testmode测试网, 其他的是用户自定义网络。默认值为1。
+networkid 参数用于指定网络ID，networkid不同将无法连接到区块链网络中。1:主网, 2:polaris测试网络, 其他的是用户自定义网络。默认值为1。
 
 --nodeport
 nodeport 参数用于指定P2P网络端口号，默认值为20338。
@@ -165,18 +163,10 @@ ws 参数用于启动Web socket服务器。
 --wsport
 wsport 参数用于指定Web socket服务器绑定的端口号。默认值为20335
 
-#### 1.1.8 测试模式参数
-
---testmode
-testmode 参数用于启动单节点的测试网络，便于开发和调试。使用testmode启动测试网络时，会同时启动rpc、rest以及ws服务器，同时把gasprice设置为0。
-
---testmode-gen-block-time
-testmode-gen-block-time 参数用于设置测试模式下的出块时间，时间单位为秒，最小出块时间为2秒，默认值为6秒。
-
-#### 1.1.9 交易参数
+#### 1.1.8 交易参数
 
 --gasprice
-gasprice 参数用于设定当前节点交易池接受交易的最低gasprice，低于这个gasprice的交易将会被丢弃。在交易池有交易排队等待打包进区块时，交易池根据gas price的高低来排序交易，gas price高的交易将会被优先处理。默认值为500（在testmode模型下为0）。
+gasprice 参数用于设定当前节点交易池接受交易的最低gasprice，低于这个gasprice的交易将会被丢弃。在交易池有交易排队等待打包进区块时，交易池根据gas price的高低来排序交易，gas price高的交易将会被优先处理。默认值为500。
 
 --gaslimit
 gaslimit 参数用于设置当前节点交易池接受交易的最低gaslimit，低于这个gaslimit的交易将被丢弃。默认值为20000。
@@ -223,18 +213,6 @@ disable-broadcast-net-tx 参数用于关闭交易池广播来自网络的交易�
 ```
 ./ontology --networkid 2
 ```
-
-#### 1.2.4 本地测试网部署
-
-Ontology支持单节点网络部署，用于开发测试环境搭建。启动单节点测试网络只需要加上--testmode参数即可。
-
-```
-./ontology --testmode
-```
-如果节点没有使用默认的创世块配置文件和钱包账户，可以通过--config参数和--wallet、--account参数指定。
-同时，如果记账节点需要修改交易池默认的最低gas price和gas limit，可以通过--gasprice和--gaslimit参数来设定。
-
-启动单节点测试网络时，会同时启动共识、rpc、rest以及WebSocket模块。
 
 ## 2、钱包管理
 
@@ -396,7 +374,7 @@ ontology account import --wif --source key.txt
 wallet指定转出账户钱包路径，默认值为:"./wallet.dat"
 
 --gasprice
-gasprice参数指定转账交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500（在testmode模型下为0）。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
+gasprice参数指定转账交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
 
 --gaslimit
 gaslimit参数指定转账交易的gas limit。交易的gas limit不能小于接收节点交易池设置的最低gas limit，否则交易会被拒绝。gasprice * gaslimit 为账户实际支付的ONG 费用。 默认值为20000。
@@ -431,7 +409,7 @@ amount参数指定转账金额。注意：由于ONT的精度是1，因此如果�
 wallet指定授权转出账户钱包路径，默认值为:"./wallet.dat"
 
 --gasprice
-gasprice参数指定转账交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500（在testmode模型下为0）。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
+gasprice参数指定转账交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
 
 --gaslimit
 gaslimit参数指定转账交易的gas limit。交易的gas limit不能小于接收节点交易池设置的最低gas limit，否则交易会被拒绝。gasprice * gaslimit 为账户实际支付的ONG 费用。 默认值为20000。
@@ -487,7 +465,7 @@ to参数指定授权转入账户地址。
 wallet指定执行授权转账账户的钱包路径，默认值为:"./wallet.dat"
 
 --gasprice
-gasprice参数指定转账交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500（在testmode模型下为0）。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
+gasprice参数指定转账交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
 
 --gaslimit
 gaslimit参数指定转账交易的gas limit。交易的gas limit不能小于接收节点交易池设置的最低gas limit，否则交易会被拒绝。gasprice * gaslimit 为账户实际支付的ONG 费用。 默认值为20000。
@@ -530,7 +508,7 @@ ONG采用定时解绑策略解除绑定在ONT上的ONG。使用如下命令可�
 wallet参数指定提取账户的钱包路径，默认值为:"./wallet.dat"
 
 --gasprice
-gasprice参数指定转账交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500（在testmode模型下为0）。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
+gasprice参数指定转账交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
 
 --gaslimit
 gaslimit参数指定转账交易的gas limit。交易的gas limit不能小于接收节点交易池设置的最低gas limit，否则交易会被拒绝。gasprice * gaslimit 为账户实际支付的ONG 费用。 默认值为20000。
@@ -601,7 +579,7 @@ wallet参数指定部署智能合约的账户钱包路径。默认值："./walle
 account参数指定部署合约的账户。
 
 --gasprice
-gasprice参数指定部署合约交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500（在testmode模型下为0）。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
+gasprice参数指定部署合约交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
 
 --gaslimit
 gaslimit参数指定部署合约交易的gas limit。交易的gas limit不能小于接收节点交易池设置的最低gas limit，否则交易会被拒绝。gasprice * gaslimit 为账户实际支付的ONG 费用。
@@ -683,7 +661,7 @@ wallet参数指定智能合约执行的账户钱包路径。默认值："./walle
 account参数指定执行合约的账户。
 
 --gasprice
-gasprice参数指定部署合约交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500（在testmode模型下为0）。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
+gasprice参数指定部署合约交易的gas price。交易的gas price不能小于接收节点交易池设置的最低gas price，否则交易会被拒绝。默认值为500。当交易池中有交易在排队等待打包进区块时，交易池会按照gas price由高到低排序，gas price高的交易会被优先处理。
 
 --gaslimit
 gaslimit参数指定部署合约交易的gas limit。交易的gas limit不能小于接收节点交易池设置的最低gas limit，否则交易会被拒绝。gasprice * gaslimit 为账户实际支付的ONG 费用。

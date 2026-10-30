@@ -720,7 +720,7 @@ sss@sss hardhatdemo % npx hardhat test
 `String`，当前连接网络的 ID
 - “58”代表本体主网
 - “5851”代表本体 Polaris 测试网
-- “12345”代表 solo 节点
+- “12345”代表自定义网络
 
 
 #### 请求示例
@@ -752,7 +752,7 @@ curl -X POST http://127.0.0.1:20339 -H 'Content-Type: application/json' --data '
 `String`，当前链的 chainId
 - "58" - Ontology 主网
 - "5851" - Ontology Polaris 测试网
-- "12345" - solo 节点
+- "12345" - 自定义网络
 
 #### 请求示例
 

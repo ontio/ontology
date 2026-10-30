@@ -42,17 +42,6 @@ func SetOntologyConfig(ctx *cli.Context) (*config.OntologyConfig, error) {
 	setRestfulConfig(ctx, cfg.Restful)
 	setGraphQLConfig(ctx, cfg.GraphQL)
 	setWebSocketConfig(ctx, cfg.Ws)
-	if cfg.Genesis.ConsensusType == config.CONSENSUS_TYPE_SOLO {
-		cfg.Ws.EnableHttpWs = true
-		cfg.Restful.EnableHttpRestful = true
-		cfg.GraphQL.EnableGraphQL = true
-		cfg.Consensus.EnableConsensus = true
-		cfg.P2PNode.NetworkId = config.NETWORK_ID_SOLO_NET
-		cfg.P2PNode.NetworkName = config.GetNetworkName(cfg.P2PNode.NetworkId)
-		cfg.P2PNode.NetworkMagic = config.GetNetworkMagic(cfg.P2PNode.NetworkId)
-		cfg.P2PNode.EVMChainId = config.GetEip155ChainID(cfg.P2PNode.NetworkId)
-		cfg.Common.GasPrice = 0
-	}
 	if cfg.P2PNode.NetworkId == config.NETWORK_ID_MAIN_NET ||
 		cfg.P2PNode.NetworkId == config.NETWORK_ID_POLARIS_NET {
 		defNetworkId, err := cfg.GetDefaultNetworkId()
@@ -83,15 +72,6 @@ func setGenesis(ctx *cli.Context, cfg *config.OntologyConfig) error {
 		cfg.Genesis = config.MainNetConfig
 	case config.NETWORK_ID_POLARIS_NET:
 		cfg.Genesis = config.PolarisConfig
-	}
-
-	if ctx.Bool(utils.GetFlagName(utils.EnableTestModeFlag)) {
-		cfg.Genesis.ConsensusType = config.CONSENSUS_TYPE_SOLO
-		cfg.Genesis.SOLO.GenBlockTime = ctx.Uint(utils.GetFlagName(utils.TestModeGenBlockTimeFlag))
-		if cfg.Genesis.SOLO.GenBlockTime <= 1 {
-			cfg.Genesis.SOLO.GenBlockTime = config.DEFAULT_GEN_BLOCK_TIME
-		}
-		return nil
 	}
 
 	if !ctx.IsSet(utils.GetFlagName(utils.ConfigFlag)) {

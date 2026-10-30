@@ -55,20 +55,6 @@ func GetNodeState(params []interface{}) map[string]interface{} {
 	return rpc.ResponseSuccess(n)
 }
 
-func StartConsensus(params []interface{}) map[string]interface{} {
-	if err := bactor.ConsensusSrvStart(); err != nil {
-		return rpc.ResponsePack(berr.INTERNAL_ERROR, false)
-	}
-	return rpc.ResponsePack(berr.SUCCESS, true)
-}
-
-func StopConsensus(params []interface{}) map[string]interface{} {
-	if err := bactor.ConsensusSrvHalt(); err != nil {
-		return rpc.ResponsePack(berr.INTERNAL_ERROR, false)
-	}
-	return rpc.ResponsePack(berr.SUCCESS, true)
-}
-
 func SetDebugInfo(params []interface{}) map[string]interface{} {
 	if len(params) < 1 {
 		return rpc.ResponsePack(berr.INVALID_PARAMS, "")

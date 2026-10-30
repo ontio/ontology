@@ -107,17 +107,6 @@ var (
 		Usage: "Min gas price `<value>` of transaction to be accepted by tx pool.",
 		Value: config.DEFAULT_GAS_PRICE,
 	}
-	//Test Mode setting
-	EnableTestModeFlag = cli.BoolFlag{
-		Name:  "testmode",
-		Usage: "Single node network for testing. In test mode, will start rpc, rest, web socket server, and set default gasprice to 0",
-	}
-	TestModeGenBlockTimeFlag = cli.UintFlag{
-		Name:  "testmode-gen-block-time",
-		Usage: "Block-out `<time>`(s) in test mode.",
-		Value: config.DEFAULT_GEN_BLOCK_TIME,
-	}
-
 	//P2P setting
 	ReservedPeersOnlyFlag = cli.BoolFlag{
 		Name:  "reserved-only",
@@ -130,7 +119,7 @@ var (
 	}
 	NetworkIdFlag = cli.UintFlag{
 		Name:  "networkid",
-		Usage: "Network id `<number>`. 1=ontology main net, 2=polaris test net, 3=testmode, and other for custom network",
+		Usage: "Network id `<number>`. 1=ontology main net, 2=polaris test net, and other for custom network",
 		Value: config.NETWORK_ID_MAIN_NET,
 	}
 	NodePortFlag = cli.UintFlag{
@@ -531,7 +520,7 @@ var (
 	}
 )
 
-//GetFlagName deal with short flag, and return the flag name whether flag name have short name
+// GetFlagName deal with short flag, and return the flag name whether flag name have short name
 func GetFlagName(flag cli.Flag) string {
 	name := flag.GetName()
 	if name == "" {

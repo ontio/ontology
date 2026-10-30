@@ -19,7 +19,6 @@
 package p2pserver
 
 import (
-	"strings"
 	"time"
 
 	"github.com/ontio/ontology/account"
@@ -105,18 +104,7 @@ func (self *P2PServer) reachMinConnection() bool {
 		//just sync
 		return true
 	}
-	consensusType := strings.ToLower(config.DefConfig.Genesis.ConsensusType)
-	if consensusType == "" {
-		consensusType = "vbft"
-	}
-	var minCount uint32 = config.VBFT_MIN_NODE_NUM
-	switch consensusType {
-	case "solo":
-		minCount = config.SOLO_MIN_NODE_NUM
-	case "vbft":
-		minCount = self.getVbftGovNodeCount()
-	}
-	return self.network.GetConnectionCnt()+1 >= minCount
+	return self.network.GetConnectionCnt()+1 >= self.getVbftGovNodeCount()
 }
 
 func (self *P2PServer) getVbftGovNodeCount() uint32 {

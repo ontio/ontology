@@ -24,19 +24,16 @@ import (
 	"github.com/ontio/ontology-eventbus/actor"
 	"github.com/ontio/ontology/account"
 	"github.com/ontio/ontology/common/log"
-	"github.com/ontio/ontology/consensus/solo"
 	"github.com/ontio/ontology/consensus/vbft"
 	p2p "github.com/ontio/ontology/p2pserver/net/protocol"
 )
 
 type ConsensusService interface {
 	Start() error
-	Halt() error
 	GetPID() *actor.PID
 }
 
 const (
-	CONSENSUS_SOLO = "solo"
 	CONSENSUS_VBFT = "vbft"
 )
 
@@ -47,8 +44,6 @@ func NewConsensusService(consensusType string, account *account.Account, txpool 
 	var consensus ConsensusService
 	var err error
 	switch consensusType {
-	case CONSENSUS_SOLO:
-		consensus, err = solo.NewSoloService(account, txpool)
 	case CONSENSUS_VBFT:
 		consensus, err = vbft.NewVbftServer(account, txpool, p2p)
 	default:

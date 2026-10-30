@@ -52,7 +52,7 @@ var ImportCommand = cli.Command{
 		utils.NetworkIdFlag,
 		utils.DisableEventLogFlag,
 	},
-	Description: "Note that import cmd doesn't support testmode",
+	Description: "Import blocks from a snapshot file",
 }
 
 func importBlocks(ctx *cli.Context) error {

@@ -113,9 +113,6 @@ func setupAPP() *cli.App {
 		utils.MaxConnInBoundFlag,
 		utils.MaxConnOutBoundFlag,
 		utils.MaxConnInBoundForSingleIPFlag,
-		//test mode setting
-		utils.EnableTestModeFlag,
-		utils.TestModeGenBlockTimeFlag,
 		//rpc setting
 		utils.RPCDisabledFlag,
 		utils.RPCPortFlag,
@@ -257,10 +254,6 @@ func initAccount(ctx *cli.Context) (*account.Account, error) {
 	pubKey := hex.EncodeToString(keypair.SerializePublicKey(acc.PublicKey))
 	log.Infof("Using account: %s, pubkey: %s", acc.Address.ToBase58(), pubKey)
 
-	if config.DefConfig.Genesis.ConsensusType == config.CONSENSUS_TYPE_SOLO {
-		config.DefConfig.Genesis.SOLO.Bookkeepers = []string{pubKey}
-	}
-
 	log.Infof("Account init success")
 	return acc, nil
 }
@@ -305,9 +298,6 @@ func initTxPool(ctx *cli.Context) (*proc.TXPoolServer, error) {
 }
 
 func initP2PNode(ctx *cli.Context, txpoolSvr *proc.TXPoolServer, acct *account.Account) (*p2pserver.P2PServer, p2p.P2P, error) {
-	if config.DefConfig.Genesis.ConsensusType == config.CONSENSUS_TYPE_SOLO {
-		return nil, nil, nil
-	}
 	p2p, err := p2pserver.NewServer(acct, proc.NewTxPoolService(txpoolSvr))
 	if err != nil {
 		return nil, nil, err
@@ -340,7 +330,6 @@ func initConsensus(ctx *cli.Context, net p2p.P2P, txpoolSvr *proc.TXPoolServer, 
 	}
 
 	netreqactor.SetConsensusPid(consensusService.GetPID())
-	bactor.SetConsensusPid(consensusService.GetPID())
 
 	log.Infof("Consensus init success")
 	return consensusService, nil
@@ -448,8 +437,7 @@ func initWs(ctx *cli.Context) {
 }
 
 func initNodeInfo(ctx *cli.Context, p2pSvr *p2pserver.P2PServer) {
-	// testmode has no p2pserver(see function initP2PNode for detail), simply ignore httpInfoPort in testmode
-	if ctx.Bool(utils.GetFlagName(utils.EnableTestModeFlag)) || config.DefConfig.P2PNode.HttpInfoPort == 0 {
+	if config.DefConfig.P2PNode.HttpInfoPort == 0 {
 		return
 	}
 	if p2pSvr == nil {

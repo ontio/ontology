@@ -132,10 +132,6 @@ func (self *Server) Receive(context actor.Context) {
 		log.Info("vbft actor started")
 	case *actor.Restart:
 		log.Info("vbft actor restart")
-	case *actorTypes.StartConsensus:
-		log.Info("vbft actor start consensus")
-	case *actorTypes.StopConsensus:
-		self.stop()
 	case *message.SaveBlockCompleteMsg:
 		self.handleBlockPersistCompleted(msg.Block, msg.ExecResult)
 	case *p2pmsg.ConsensusPayload:
@@ -152,11 +148,6 @@ func (self *Server) GetPID() *actor.PID {
 
 func (self *Server) Start() error {
 	return self.start()
-}
-
-func (self *Server) Halt() error {
-	self.pid.Tell(&actorTypes.StopConsensus{})
-	return nil
 }
 
 func (self *Server) handleBlockPersistCompleted(block *types.Block, exec *store.ExecuteResult) {
@@ -441,18 +432,6 @@ func (self *Server) start() error {
 	}
 
 	return nil
-}
-
-func (self *Server) stop() {
-	self.incrValidator.Clean()
-	self.sub.Unsubscribe(message.TOPIC_SAVE_BLOCK_COMPLETE)
-	// stop syncer, statemgr, msgSendLoop, timer, actionLoop, msgProcessingLoop
-	close(self.quitC)
-	self.quitWg.Wait()
-
-	self.timer.stop()
-	self.msgPool.clean()
-	self.peerPool.clean()
 }
 
 // go routine per net connection

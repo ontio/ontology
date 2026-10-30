@@ -195,13 +195,6 @@ var AppHelpFlagGroups = []flagGroup{
 		},
 	},
 	{
-		Name: "TEST MODE",
-		Flags: []cli.Flag{
-			utils.EnableTestModeFlag,
-			utils.TestModeGenBlockTimeFlag,
-		},
-	},
-	{
 		Name: "CONTRACT",
 		Flags: []cli.Flag{
 			utils.ContractPrepareDeployFlag,

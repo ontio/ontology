@@ -27,7 +27,6 @@ import (
 	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/common/constants"
 	"github.com/ontio/ontology/core/states"
-	"github.com/ontio/ontology/core/types"
 	"github.com/ontio/ontology/errors"
 	"github.com/ontio/ontology/smartcontract/service/native"
 	"github.com/ontio/ontology/smartcontract/service/native/ont"
@@ -81,13 +80,7 @@ func OngInit(native *native.NativeService) ([]byte, error) {
 	if !amount.IsZero() {
 		return utils.BYTE_FALSE, errors.NewErr("Init ong has been completed!")
 	}
-	addr := common.Address{}
-	if config.DefConfig.P2PNode.NetworkId == config.NETWORK_ID_SOLO_NET {
-		bookkeepers, _ := config.DefConfig.GetBookkeepers()
-		addr = types.AddressFromPubKey(bookkeepers[0])
-	} else {
-		addr = utils.OntContractAddress
-	}
+	addr := utils.OntContractAddress
 
 	item := utils.GenUInt64StorageItem(constants.ONG_TOTAL_SUPPLY)
 	native.CacheDB.Put(ont.GenTotalSupplyKey(contract), item.ToArray())

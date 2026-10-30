@@ -717,7 +717,7 @@ None
 `String`- The current network ID
 - "58" - Ontology Mainnet
 - "5851" - Ontology Polaris Testnet
-- "12345" - solo node
+- "12345" - custom network
 
 
 #### Request Example
@@ -749,7 +749,7 @@ None
 `String` - the current chainId
 - "58" - Ontology Mainnet
 - "5851" - Ontology Polaris Testnet
-- "12345" - solo node
+- "12345" - custom network
 
 #### Request Example
 

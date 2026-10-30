@@ -27,7 +27,6 @@ import (
 	cmdcom "github.com/ontio/ontology/cmd/common"
 	"github.com/ontio/ontology/cmd/utils"
 	"github.com/ontio/ontology/common"
-	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/core/payload"
 	httpcom "github.com/ontio/ontology/http/base/common"
 	"github.com/urfave/cli"
@@ -148,13 +147,6 @@ func deployContract(ctx *cli.Context) error {
 	code := strings.TrimSpace(string(codeStr))
 	gasPrice := ctx.Uint64(utils.GetFlagName(utils.TransactionGasPriceFlag))
 	gasLimit := ctx.Uint64(utils.GetFlagName(utils.TransactionGasLimitFlag))
-	networkId, err := utils.GetNetworkId()
-	if err != nil {
-		return err
-	}
-	if networkId == config.NETWORK_ID_SOLO_NET {
-		gasPrice = 0
-	}
 
 	cversion := version
 
@@ -244,13 +236,6 @@ func invokeCodeContract(ctx *cli.Context) error {
 	}
 	gasPrice := ctx.Uint64(utils.GetFlagName(utils.TransactionGasPriceFlag))
 	gasLimit := ctx.Uint64(utils.GetFlagName(utils.TransactionGasLimitFlag))
-	networkId, err := utils.GetNetworkId()
-	if err != nil {
-		return err
-	}
-	if networkId == config.NETWORK_ID_SOLO_NET {
-		gasPrice = 0
-	}
 
 	invokeTx, err := httpcom.NewSmartContractTransaction(gasPrice, gasLimit, c)
 	if err != nil {
@@ -353,13 +338,6 @@ func invokeContract(ctx *cli.Context) error {
 	}
 	gasPrice := ctx.Uint64(utils.GetFlagName(utils.TransactionGasPriceFlag))
 	gasLimit := ctx.Uint64(utils.GetFlagName(utils.TransactionGasLimitFlag))
-	networkId, err := utils.GetNetworkId()
-	if err != nil {
-		return err
-	}
-	if networkId == config.NETWORK_ID_SOLO_NET {
-		gasPrice = 0
-	}
 
 	var txHash string
 	if vmtype == payload.NEOVM_TYPE {
