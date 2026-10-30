@@ -74,7 +74,7 @@ func getGasPriceConfig() uint64 {
 	globalGasPrice, err := getGlobalGasPrice()
 	if err != nil {
 		log.Info(err)
-		return 0
+		return config.DefConfig.Common.GasPrice
 	}
 
 	if globalGasPrice < config.DefConfig.Common.GasPrice {
