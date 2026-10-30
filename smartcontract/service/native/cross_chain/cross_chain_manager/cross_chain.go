@@ -132,9 +132,13 @@ func ProcessCrossChainTx(native *native.NativeService) ([]byte, error) {
 		if err != nil {
 			return utils.BYTE_FALSE, fmt.Errorf("ProcessCrossChainTx, native.NeoVMCall error: %v", err)
 		}
-		v, err := res.(*types.VmValue).AsBigInt()
+		value, ok := res.(*types.VmValue)
+		if !ok || value == nil {
+			return utils.BYTE_FALSE, fmt.Errorf("ProcessCrossChainTx, neo vm call returned no value")
+		}
+		v, err := value.AsBigInt()
 		if err != nil {
-			return utils.BYTE_FALSE, fmt.Errorf("ProcessCrossChainTx, result error")
+			return utils.BYTE_FALSE, fmt.Errorf("ProcessCrossChainTx, result error: %v", err)
 		}
 		if v.Cmp(new(big.Int).SetUint64(0)) == 0 {
 			return utils.BYTE_FALSE, fmt.Errorf("ProcessCrossChainTx, res of neo vm call is false")
