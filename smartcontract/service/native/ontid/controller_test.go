@@ -154,39 +154,49 @@ func CaseController(t *testing.T, n *native.NativeService) {
 		t.Error("invlid key removed")
 	}
 
-	// 22. remove key
+	// 22. remove key index zero, should fail without underflowing
+	if err := ctrlRmKey(n, id1, 0, 1, a0.Address); err == nil {
+		t.Error("key index zero removed")
+	}
+
+	// 23. reject indices that wrap to zero during uint32 conversion
+	if err := ctrlRmKey(n, id1, 1<<32, 1, a0.Address); err == nil {
+		t.Error("out-of-range key index accepted")
+	}
+
+	// 24. remove key
 	if err := ctrlRmKey(n, id1, 1, 1, a0.Address); err != nil {
 		t.Fatal(err)
 	}
 
-	// 23. add the removed key again, should fail
+	// 25. add the removed key again, should fail
 	if err := ctrlAddKey(n, id1, pk, 1, a0.Address); err == nil {
 		t.Error("removed key added again")
 	}
 
-	// 24. add a new key
+	// 26. add a new key
 	a2 := account.NewAccount("")
 	pk = keypair.SerializePublicKey(a2.PubKey())
 	if err := ctrlAddKey(n, id1, pk, 1, a0.Address); err != nil {
 		t.Fatal(err)
 	}
 
-	// 25, remove controller by invalid key, should fail
+	// 27. remove controller by invalid key, should fail
 	if err := rmCtrl(n, id1, 1, a1.Address); err == nil {
 		t.Error("controller removed by invalid key")
 	}
 
-	// 26. remove controller without valid signature, should fail
+	// 28. remove controller without valid signature, should fail
 	if err := rmCtrl(n, id1, 2, common.Address{}); err == nil {
 		t.Error("controller removed without valid signature")
 	}
 
-	// 27. remove contoller
+	// 29. remove contoller
 	if err := rmCtrl(n, id1, 2, a2.Address); err != nil {
 		t.Fatal(err)
 	}
 
-	// 28. use removed controller, should all fail
+	// 30. use removed controller, should all fail
 	if ok, err := verifyCtrl(n, id1, 1, a0.Address); ok && err == nil {
 		t.Error("removed controller passed verification")
 	}

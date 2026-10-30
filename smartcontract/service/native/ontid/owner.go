@@ -397,7 +397,7 @@ func revokePkByIndex(srvc *native.NativeService, encId []byte, index uint32) ([]
 		if err != nil {
 			return nil, err
 		}
-		if uint32(len(owners)) < index {
+		if index == 0 || uint32(len(owners)) < index {
 			return nil, errors.New("no such key")
 		}
 		index -= 1
@@ -415,7 +415,7 @@ func revokePkByIndex(srvc *native.NativeService, encId []byte, index uint32) ([]
 		if err != nil {
 			return nil, err
 		}
-		if uint32(len(publicKeys)) < index {
+		if index == 0 || uint32(len(publicKeys)) < index {
 			return nil, errors.New("no such key")
 		}
 		index -= 1
