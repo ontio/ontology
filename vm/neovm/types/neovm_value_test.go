@@ -469,6 +469,18 @@ func TestVmValue_CircularRefAndDepthDetection2(t *testing.T) {
 	assert.True(t, boo)
 }
 
+func TestVmValue_CircularRefAndDepthDetectionSharedDAG(t *testing.T) {
+	leaf := VmValueFromBool(true)
+	current := leaf
+	for i := 0; i < 8; i++ {
+		shared := current
+		array := buildArray([]VmValue{shared, shared, shared, shared, shared, shared, shared, shared})
+		current = VmValueFromArrayVal(array)
+	}
+
+	assert.False(t, current.CircularRefAndDepthDetection())
+}
+
 func checkVal(t *testing.T, value VmValue) {
 	boo := value.CircularRefAndDepthDetection()
 	assert.False(t, boo)

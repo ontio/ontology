@@ -479,10 +479,10 @@ func (self *VmValue) Serialize(sink *common.ZeroCopySink) error {
 }
 
 func (self *VmValue) CircularRefAndDepthDetection() bool {
-	return self.circularRefAndDepthDetection(make(map[uintptr]bool), 0)
+	return self.circularRefAndDepthDetection(make(map[uintptr]bool), make(map[uintptr]bool), 0)
 }
 
-func (self *VmValue) circularRefAndDepthDetection(visited map[uintptr]bool, depth int) bool {
+func (self *VmValue) circularRefAndDepthDetection(visiting, validated map[uintptr]bool, depth int) bool {
 	if depth > MAX_STRUCT_DEPTH {
 		return true
 	}
@@ -493,16 +493,20 @@ func (self *VmValue) circularRefAndDepthDetection(visited map[uintptr]bool, dept
 			return false
 		}
 		p := reflect.ValueOf(arr.Data).Pointer()
-		if visited[p] {
+		if visiting[p] {
 			return true
 		}
-		visited[p] = true
+		if validated[p] {
+			return false
+		}
+		visiting[p] = true
 		for _, v := range arr.Data {
-			if v.circularRefAndDepthDetection(visited, depth+1) {
+			if v.circularRefAndDepthDetection(visiting, validated, depth+1) {
 				return true
 			}
 		}
-		delete(visited, p)
+		delete(visiting, p)
+		validated[p] = true
 		return false
 	case structType:
 		s, _ := self.AsStructValue()
@@ -511,32 +515,40 @@ func (self *VmValue) circularRefAndDepthDetection(visited map[uintptr]bool, dept
 		}
 
 		p := reflect.ValueOf(s.Data).Pointer()
-		if visited[p] {
+		if visiting[p] {
 			return true
 		}
-		visited[p] = true
+		if validated[p] {
+			return false
+		}
+		visiting[p] = true
 
 		for _, v := range s.Data {
-			if v.circularRefAndDepthDetection(visited, depth+1) {
+			if v.circularRefAndDepthDetection(visiting, validated, depth+1) {
 				return true
 			}
 		}
 
-		delete(visited, p)
+		delete(visiting, p)
+		validated[p] = true
 		return false
 	case mapType:
 		mp, _ := self.AsMapValue()
 		p := reflect.ValueOf(mp.Data).Pointer()
-		if visited[p] {
+		if visiting[p] {
 			return true
 		}
-		visited[p] = true
+		if validated[p] {
+			return false
+		}
+		visiting[p] = true
 		for _, v := range mp.Data {
-			if v[1].circularRefAndDepthDetection(visited, depth+1) {
+			if v[1].circularRefAndDepthDetection(visiting, validated, depth+1) {
 				return true
 			}
 		}
-		delete(visited, p)
+		delete(visiting, p)
+		validated[p] = true
 		return false
 	default:
 		return false
