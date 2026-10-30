@@ -423,6 +423,7 @@ func accountImport(ctx *cli.Context) error {
 		if err != nil {
 			return err
 		}
+		defer file.Close()
 		f := bufio.NewScanner(file)
 		keys := make([]keypair.PrivateKey, 0)
 		for f.Scan() {
@@ -433,6 +434,9 @@ func accountImport(ctx *cli.Context) error {
 				return err
 			}
 			keys = append(keys, pri)
+		}
+		if err := f.Err(); err != nil {
+			return fmt.Errorf("read WIF source file:%s error:%s", source, err)
 		}
 		total = len(keys)
 		PrintInfoMsg("Please input a password to encrypt the imported key(s)")
