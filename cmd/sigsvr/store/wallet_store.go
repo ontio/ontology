@@ -22,6 +22,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"os"
 	"sync"
 
 	"github.com/ontio/ontology-crypto/keypair"
@@ -45,6 +46,12 @@ type WalletStore struct {
 }
 
 func NewWalletStore(path string) (*WalletStore, error) {
+	if err := os.MkdirAll(path, 0700); err != nil {
+		return nil, fmt.Errorf("create wallet directory error:%s", err)
+	}
+	if err := os.Chmod(path, 0700); err != nil {
+		return nil, fmt.Errorf("secure wallet directory error:%s", err)
+	}
 	lvlOpts := &opt.Options{
 		NoSync: false,
 		Filter: filter.NewBloomFilter(10),
