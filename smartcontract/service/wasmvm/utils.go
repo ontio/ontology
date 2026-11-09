@@ -109,6 +109,13 @@ func ReadWasmModule(code []byte, verify config.VerifyMethod) (result *exec.Compi
 	if err != nil {
 		return nil, err
 	}
+	if m.Memory != nil {
+		for _, memory := range m.Memory.Entries {
+			if uint64(memory.Limits.Initial)*wasm.WasmPageSize > WASM_MEM_LIMITATION {
+				return nil, fmt.Errorf("wasm initial memory exceeds %d bytes", WASM_MEM_LIMITATION)
+			}
+		}
+	}
 
 	if verify != config.NoneVerifyMethod {
 		err = checkOntoWasm(m)
