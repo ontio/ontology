@@ -31,14 +31,15 @@ import (
 
 type ConsensusPayload struct {
 	Version         uint32
-	PrevHash        common.Uint256
+	PeerId          common2.PeerId
+	Padding         [12]byte
 	Height          uint32
 	BookkeeperIndex uint16
 	Timestamp       uint32
 	Data            []byte
 	Owner           keypair.PublicKey
 	Signature       []byte
-	PeerId          common2.PeerId
+	Relayed         bool // runtime only, not serialized
 }
 
 // Check whether header is correct
@@ -97,7 +98,8 @@ func (this *ConsensusPayload) Deserialization(source *common.ZeroCopySource) err
 
 func (this *ConsensusPayload) SerializationUnsigned(sink *common.ZeroCopySink) {
 	sink.WriteUint32(this.Version)
-	sink.WriteHash(this.PrevHash)
+	this.PeerId.Serialization(sink)
+	sink.WriteBytes(this.Padding[:])
 	sink.WriteUint32(this.Height)
 	sink.WriteUint16(this.BookkeeperIndex)
 	sink.WriteUint32(this.Timestamp)
@@ -110,10 +112,14 @@ func (this *ConsensusPayload) DeserializationUnsigned(source *common.ZeroCopySou
 	if eof {
 		return io.ErrUnexpectedEOF
 	}
-	this.PrevHash, eof = source.NextHash()
+	if err := this.PeerId.Deserialization(source); err != nil {
+		return err
+	}
+	padding, eof := source.NextBytes(uint64(len(this.Padding)))
 	if eof {
 		return io.ErrUnexpectedEOF
 	}
+	copy(this.Padding[:], padding)
 	this.Height, eof = source.NextUint32()
 	if eof {
 		return io.ErrUnexpectedEOF

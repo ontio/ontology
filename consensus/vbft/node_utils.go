@@ -248,6 +248,7 @@ func (self *Server) packAndSignP2PMsg(msg ConsensusMsg) *p2pmsg.ConsensusPayload
 		Data:            data,
 		BookkeeperIndex: uint16(self.Index), // TODO: define as uint32, currently uint16 is enough
 		Owner:           self.account.PublicKey,
+		PeerId:          self.p2p.GetID(),
 	}
 
 	sink := common.NewZeroCopySink(nil)

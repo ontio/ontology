@@ -198,11 +198,12 @@ func (self *Server) NewConsensusPayload(payload *p2pmsg.ConsensusPayload) {
 		log.Errorf("server %d failed to deserialize vbft msg (len %d): %s", self.Index, len(payload.Data), err)
 		return
 	}
+
 	if !self.peerPool.IsPeerConnected(peerIdx) {
 		self.peerPool.OnPeerConnected(peerIdx)
 	}
 	p2pid, present := self.peerPool.GetP2pId(peerIdx)
-	if !present || p2pid != payload.PeerId {
+	if !present || (p2pid != payload.PeerId && !payload.Relayed) {
 		self.peerPool.AddP2pId(peerIdx, payload.PeerId)
 	}
 	switch pMsg := msg.(type) {

@@ -224,7 +224,13 @@ func ConsensusHandle(ctx *p2p.Context, consensus *msgTypes.Consensus) {
 			log.Warn(err)
 			return
 		}
-		consensus.Cons.PeerId = ctx.Sender().GetID()
+		senderId := ctx.Sender().GetID()
+		// TODO: replace after all nodes have upgraded. Until then, a malicious
+		// node can retain and replay legacy messages with an empty PeerId to
+		// keep updating the sender mapping.
+		// consensus.Cons.Relayed = consensus.Cons.PeerId != senderId
+		consensus.Cons.Relayed = !consensus.Cons.PeerId.IsEmpty() && consensus.Cons.PeerId != senderId
+		consensus.Cons.PeerId = senderId
 		cpid.Tell(&consensus.Cons)
 	}
 }
