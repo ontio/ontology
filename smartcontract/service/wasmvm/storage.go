@@ -21,6 +21,7 @@ import (
 	"errors"
 	"math"
 
+	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/core/states"
 	"github.com/ontio/wagon/exec"
 )
@@ -72,6 +73,9 @@ func StorageRead(proc *exec.Process, keyPtr uint32, klen uint32, val uint32, vle
 	}
 
 	if originLen != math.MaxUint32 {
+		if self.Service.Height >= config.GetExecutionAuditFixHeight() {
+			self.checkGas(storageReadGasCost(uint64(len(itemWrite))))
+		}
 		_, err = proc.WriteAt(itemWrite[:], int64(val))
 
 		if err != nil {
@@ -80,6 +84,10 @@ func StorageRead(proc *exec.Process, keyPtr uint32, klen uint32, val uint32, vle
 	}
 
 	return originLen
+}
+
+func storageReadGasCost(length uint64) uint64 {
+	return (length + 1023) / 1024 * STORAGE_GET_PER_KB_GAS
 }
 
 func StorageWrite(proc *exec.Process, keyPtr uint32, keyLen uint32, valPtr uint32, valLen uint32) {
