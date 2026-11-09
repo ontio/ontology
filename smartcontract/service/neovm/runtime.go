@@ -23,6 +23,7 @@ import (
 
 	"github.com/ontio/ontology-crypto/keypair"
 	"github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/common/log"
 	"github.com/ontio/ontology/core/signature"
 	"github.com/ontio/ontology/core/types"
@@ -116,7 +117,7 @@ func RuntimeVerifyMutiSig(service *NeoVmService, engine *vm.Executor) error {
 	if err != nil {
 		return err
 	}
-	if m > int64(len(pks)) || m < 0 {
+	if m > int64(len(pks)) || m <= 0 {
 		return fmt.Errorf("runtime verify multisig error: wrong m %d", m)
 
 	}
@@ -131,6 +132,11 @@ func RuntimeVerifyMutiSig(service *NeoVmService, engine *vm.Executor) error {
 			return err
 		}
 		signs = append(signs, value)
+	}
+	if service.Height >= config.GetExecutionAuditFixHeight() {
+		if !service.ContextRef.CheckUseGas(VerifyMultiSigAttemptGas(uint64(len(pks)), uint64(m))) {
+			return ERR_GAS_INSUFFICIENT
+		}
 	}
 	err = signature.VerifyMultiSignature(data, pks, int(m), signs)
 	return engine.EvalStack.PushBool(err == nil)

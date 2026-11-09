@@ -139,3 +139,8 @@ const DISABLE_LEGACY_CONTRACT_POLARIS = 2500000
 
 const ENABLE_EXTRA_SIGNERS_IN_TX_MAINNET = 20951000
 const ENABLE_EXTRA_SIGNERS_IN_TX_POLARIS = 2644300
+
+// Execution audit fixes change VM validation or gas accounting and must only
+// be enabled after every node has upgraded.
+const EXECUTION_AUDIT_FIX_MAINNET = 21070000
+const EXECUTION_AUDIT_FIX_POLARIS = 2750000

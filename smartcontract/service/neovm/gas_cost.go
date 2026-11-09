@@ -50,3 +50,7 @@ func GasPrice(gasTable map[string]uint64, engine *vm.Executor, name string) (uin
 		return OPCODE_GAS, nil
 	}
 }
+
+func VerifyMultiSigAttemptGas(keyCount, threshold uint64) uint64 {
+	return keyCount * threshold * RUNTIME_VERIFYMUTISIG_VERIFY_GAS
+}

@@ -293,6 +293,17 @@ func GetEnableExtraSignersHeight() uint32 {
 	}
 }
 
+func GetExecutionAuditFixHeight() uint32 {
+	switch DefConfig.P2PNode.NetworkId {
+	case NETWORK_ID_MAIN_NET:
+		return constants.EXECUTION_AUDIT_FIX_MAINNET
+	case NETWORK_ID_POLARIS_NET:
+		return constants.EXECUTION_AUDIT_FIX_POLARIS
+	default:
+		return 0
+	}
+}
+
 func GetEvmPragueHeight() uint32 {
 	switch DefConfig.P2PNode.NetworkId {
 	case NETWORK_ID_MAIN_NET:
