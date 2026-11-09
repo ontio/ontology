@@ -316,7 +316,7 @@ func (this *LedgerStoreImp) recoverStore() error {
 	if err != nil {
 		return fmt.Errorf("stateStore.GetCurrentBlock error %s", err)
 	}
-	for i := stateHeight; i < blockHeight; i++ {
+	for i := stateHeight + 1; i <= blockHeight; i++ {
 		blockHash, err := this.blockStore.GetBlockHash(i)
 		if err != nil {
 			return fmt.Errorf("blockStore.GetBlockHash height:%d error:%s", i, err)
@@ -830,14 +830,10 @@ func (this *LedgerStoreImp) saveBlockToStateStore(block *types.Block, result sto
 		}
 	}
 
-	err := this.stateStore.AddStateMerkleTreeRoot(blockHeight, result.Hash)
-	if err != nil {
-		return fmt.Errorf("AddBlockMerkleTreeRoot error %s", err)
-	}
+	this.stateStore.AddStateMerkleTreeRoot(blockHeight, result.Hash)
+	this.stateStore.AddBlockMerkleTreeRoot(blockHeight, block.Header.TransactionsRoot)
 
-	this.stateStore.AddBlockMerkleTreeRoot(block.Header.TransactionsRoot)
-
-	err = this.stateStore.SaveCurrentBlock(blockHeight, blockHash)
+	err := this.stateStore.SaveCurrentBlock(blockHeight, blockHash)
 	if err != nil {
 		return fmt.Errorf("SaveCurrentBlock error %s", err)
 	}

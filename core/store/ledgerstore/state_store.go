@@ -190,7 +190,7 @@ func (self *StateStore) GetStateMerkleRoot(height uint32) (result common.Uint256
 	return
 }
 
-func (self *StateStore) AddStateMerkleTreeRoot(blockHeight uint32, writeSetHash common.Uint256) error {
+func (self *StateStore) AddStateMerkleTreeRoot(blockHeight uint32, writeSetHash common.Uint256) {
 	if blockHeight < self.stateHashCheckHeight {
 		key := self.genStateMerkleRootKey(blockHeight)
 		value := common.NewZeroCopySink(make([]byte, 0, 2*common.UINT256_SIZE))
@@ -200,12 +200,17 @@ func (self *StateStore) AddStateMerkleTreeRoot(blockHeight uint32, writeSetHash 
 		value.WriteHash(writeSetHash)
 		value.WriteHash(writeSetHash)
 		self.store.BatchPut(key, value.Bytes())
-		return nil
+		return
 	}
 
 	self.lock.Lock()
 	if blockHeight == self.stateHashCheckHeight {
 		self.deltaMerkleTree = merkle.NewTree(0, nil, nil)
+	}
+	expectedSize := blockHeight - self.stateHashCheckHeight + 1
+	if self.deltaMerkleTree.TreeSize() >= expectedSize {
+		self.lock.Unlock()
+		return
 	}
 	key := self.genStateMerkleTreeKey()
 
@@ -225,13 +230,16 @@ func (self *StateStore) AddStateMerkleTreeRoot(blockHeight uint32, writeSetHash 
 	value.WriteHash(writeSetHash)
 	value.WriteHash(self.deltaMerkleTree.Root())
 	self.store.BatchPut(key, value.Bytes())
-
-	return nil
 }
 
-func (self *StateStore) AddBlockMerkleTreeRoot(txRoot common.Uint256) {
+func (self *StateStore) AddBlockMerkleTreeRoot(blockHeight uint32, txRoot common.Uint256) {
 	key := self.genBlockMerkleTreeKey()
 	self.lock.Lock()
+	expectedSize := blockHeight + 1
+	if self.merkleTree.TreeSize() >= expectedSize {
+		self.lock.Unlock()
+		return
+	}
 	self.merkleTree.AppendHash(txRoot)
 	treeSize := self.merkleTree.TreeSize()
 	hashes := self.merkleTree.Hashes()

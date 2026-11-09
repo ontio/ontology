@@ -39,8 +39,7 @@ func TestStateMerkleRoot(t *testing.T) {
 		for h, hash := range diffHashes[:effectiveStateHashHeight] {
 			height := uint32(h)
 			db.NewBatch()
-			err := db.AddStateMerkleTreeRoot(height, hash)
-			assert.Nil(t, err)
+			db.AddStateMerkleTreeRoot(height, hash)
 			db.CommitTo()
 			root, _ := db.GetStateMerkleRoot(height)
 			assert.Equal(t, root, hash)
@@ -53,8 +52,7 @@ func TestStateMerkleRoot(t *testing.T) {
 			merkleTree.AppendHash(hash)
 			root1 := db.GetStateMerkleRootWithNewHash(hash)
 			db.NewBatch()
-			err := db.AddStateMerkleTreeRoot(height, hash)
-			assert.Nil(t, err)
+			db.AddStateMerkleTreeRoot(height, hash)
 			db.CommitTo()
 			root2, _ := db.GetStateMerkleRoot(height)
 			root3 := merkleTree.Root()
@@ -71,4 +69,21 @@ func TestStateMerkleRoot(t *testing.T) {
 		teststatemerkleroot(h, eff)
 	}
 
+}
+
+func TestStateMerkleRootAppendIsHeightIdempotent(t *testing.T) {
+	store := NewMemStateStore(0)
+	store.NewBatch()
+	store.AddStateMerkleTreeRoot(1, common.Uint256{1})
+	if err := store.CommitTo(); err != nil {
+		t.Fatal(err)
+	}
+	store.NewBatch()
+	store.AddStateMerkleTreeRoot(1, common.Uint256{1})
+	if err := store.CommitTo(); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.deltaMerkleTree.TreeSize(); got != 2 {
+		t.Fatalf("state merkle root appended twice: size=%d", got)
+	}
 }
