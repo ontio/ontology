@@ -24,15 +24,19 @@ import (
 	"github.com/ontio/ontology/common"
 )
 
+const MAX_BFT_MESSAGES_PER_SENDER = 32
+
 type ConsensusRound struct {
-	msgs     map[MsgType][]BftConsensusMsg
-	msgHashs map[common.Uint256]BftConsensusMsg // for msg-dup checking
+	msgs         map[MsgType][]BftConsensusMsg
+	msgHashs     map[common.Uint256]BftConsensusMsg // for msg-dup checking
+	senderCounts map[uint32]uint32
 }
 
 func newConsensusRound() *ConsensusRound {
 	return &ConsensusRound{
-		msgs:     make(map[MsgType][]BftConsensusMsg),
-		msgHashs: make(map[common.Uint256]BftConsensusMsg),
+		msgs:         make(map[MsgType][]BftConsensusMsg),
+		msgHashs:     make(map[common.Uint256]BftConsensusMsg),
+		senderCounts: make(map[uint32]uint32),
 	}
 }
 
@@ -41,10 +45,15 @@ func (self *ConsensusRound) addMsg(msg BftConsensusMsg) {
 	if _, present := self.msgHashs[msgHash]; present {
 		return
 	}
+	signer := msg.Signer()
+	if self.senderCounts[signer] >= MAX_BFT_MESSAGES_PER_SENDER {
+		return
+	}
 
 	msgs := self.msgs[msg.Type()]
 	self.msgs[msg.Type()] = append(msgs, msg)
 	self.msgHashs[msgHash] = msg
+	self.senderCounts[signer]++
 }
 
 type MsgPool struct {
@@ -148,8 +157,11 @@ func (pool *MsgPool) DropBftMsgs(block uint32) (result []BftConsensusMsg) {
 		roundMsgs.msgs[msgType] = nil
 	}
 	roundMsgs.msgHashs = make(map[common.Uint256]BftConsensusMsg)
+	roundMsgs.senderCounts = make(map[uint32]uint32)
 	for _, msg := range roundMsgs.msgs[BlockSubmitMessage] {
-		roundMsgs.msgHashs[HashMsg(msg)] = msg
+		hash := HashMsg(msg)
+		roundMsgs.msgHashs[hash] = msg
+		roundMsgs.senderCounts[msg.Signer()]++
 	}
 	return
 }

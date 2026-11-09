@@ -81,6 +81,7 @@ type KeyProvider interface {
 type BftConsensusMsg interface {
 	ConsensusMsg
 	Verify(pubs KeyProvider) error
+	Signer() uint32
 }
 
 type blockProposalMsg struct {
@@ -98,6 +99,10 @@ type blockProposalMsg struct {
 
 func (msg *blockProposalMsg) Type() MsgType {
 	return BlockProposalMessage
+}
+
+func (msg *blockProposalMsg) Signer() uint32 {
+	return msg.Proposer
 }
 
 func (msg *blockProposalMsg) Verify(pubs KeyProvider) error {
@@ -224,6 +229,10 @@ func (msg *blockEndorseMsg) Type() MsgType {
 	return BlockEndorseMessage
 }
 
+func (msg *blockEndorseMsg) Signer() uint32 {
+	return msg.Endorser
+}
+
 func (msg *blockEndorseMsg) Verify(pubs KeyProvider) error {
 	pub := pubs.GetPeerPubKey(msg.Endorser)
 	if pub == nil {
@@ -279,6 +288,10 @@ func (msg *blockCommitMsg) implConsensusEvent() {}
 
 func (msg *blockCommitMsg) Type() MsgType {
 	return BlockCommitMessage
+}
+
+func (msg *blockCommitMsg) Signer() uint32 {
+	return msg.Committer
 }
 
 func (msg *blockCommitMsg) Verify(pubs KeyProvider) error {
@@ -459,6 +472,10 @@ type blockSubmitMsg struct {
 
 func (msg *blockSubmitMsg) Type() MsgType {
 	return BlockSubmitMessage
+}
+
+func (msg *blockSubmitMsg) Signer() uint32 {
+	return msg.Submitter
 }
 
 func (msg *blockSubmitMsg) Verify(pubs KeyProvider) error {

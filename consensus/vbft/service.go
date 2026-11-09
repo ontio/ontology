@@ -373,7 +373,7 @@ func (self *Server) initialize() error {
 	}
 	log.Info("block store opened")
 
-	var msgHistoryDuration uint32 = 64
+	var msgHistoryDuration uint32 = 4
 	self.msgPool = newMsgPool(self, msgHistoryDuration)
 	self.timer = NewEventTimer(self)
 	self.stateMgr = newStateMgr(self)
@@ -530,8 +530,15 @@ func (self *Server) onConsensusMsg(peerIdx uint32, msg ConsensusMsg) {
 		vbftCtx := self.GetVbftContext()
 		msgBlkNum := msg.GetBlockNum()
 		if msgBlkNum != vbftCtx.BlockNum {
-			if msgBlkNum > vbftCtx.BlockNum && msgBlkNum < vbftCtx.BlockNum+self.msgPool.historyLen {
-				self.msgPool.AddMsg(msg.(BftConsensusMsg))
+			if msgBlkNum > vbftCtx.BlockNum &&
+				msgBlkNum <= vbftCtx.BlockNum+self.msgPool.historyLen {
+				bftMsg := msg.(BftConsensusMsg)
+				if err := bftMsg.Verify(vbftCtx); err != nil {
+					log.Warnf("server %d failed to verify future bft msg, type %s, height %d, err: %s",
+						self.Index, msg.Type(), msgBlkNum, err)
+					return
+				}
+				self.msgPool.AddMsg(bftMsg)
 			}
 			return
 		}
