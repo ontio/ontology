@@ -275,7 +275,11 @@ func Unlock(native *native.NativeService) ([]byte, error) {
 	if err != nil {
 		return utils.BYTE_FALSE, fmt.Errorf("[Unlock] getCrossedAmount error:%s", err)
 	}
-	newCrossedAmount := big.NewInt(0).Sub(crossedAmount, big.NewInt(0).SetUint64(args.Value))
+	value := new(big.Int).SetUint64(args.Value)
+	if crossedAmount.Cmp(value) < 0 {
+		return utils.BYTE_FALSE, fmt.Errorf("[Unlock] crossedAmount:%s is less than unlock value:%s", crossedAmount.String(), value.String())
+	}
+	newCrossedAmount := big.NewInt(0).Sub(crossedAmount, value)
 	if newCrossedAmount.Cmp(crossedAmount) != -1 {
 		return utils.BYTE_FALSE, fmt.Errorf("[Unlock] new crossedAmount:%s should be less than old crossedAmount:%s", newCrossedAmount.String(), crossedAmount.String())
 	}
