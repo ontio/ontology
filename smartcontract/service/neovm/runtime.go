@@ -86,9 +86,17 @@ func RuntimeDeserialize(service *NeoVmService, engine *vm.Executor) error {
 	}
 	source := common.NewZeroCopySource(data)
 	vmValue := vmtypes.VmValue{}
+	if service.Height >= config.GetExecutionAuditFixHeight() {
+		if !service.ContextRef.CheckUseGas((uint64(len(data)) + 1023) / 1024 * DESERIALIZE_GAS_PER_KB) {
+			return ERR_GAS_INSUFFICIENT
+		}
+	}
 	err = vmValue.Deserialize(source)
 	if err != nil {
 		return fmt.Errorf("[RuntimeDeserialize] Deserialize error: %s", err)
+	}
+	if source.Len() != 0 {
+		return fmt.Errorf("[RuntimeDeserialize] trailing bytes")
 	}
 	return engine.EvalStack.Push(vmValue)
 }

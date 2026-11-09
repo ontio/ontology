@@ -292,11 +292,14 @@ func (self *VmValue) convertNeoVmValueHexString(count *int, length *int) (interf
 	}
 }
 func (self *VmValue) Deserialize(source *common.ZeroCopySource) error {
-	return self.deserialize(source, 0)
+	var elements uint64
+	return self.deserialize(source, 0, &elements)
 }
 
-func (self *VmValue) deserialize(source *common.ZeroCopySource, depth int) error {
-	if depth > MAX_COUNT {
+const MAX_DESERIALIZE_ELEMENTS = 4096
+
+func (self *VmValue) deserialize(source *common.ZeroCopySource, depth int, elements *uint64) error {
+	if depth > MAX_STRUCT_DEPTH {
 		return fmt.Errorf("vmvalue depth over the uplimit")
 	}
 	t, eof := source.NextByte()
@@ -349,8 +352,12 @@ func (self *VmValue) deserialize(source *common.ZeroCopySource, depth int) error
 		}
 		arr := new(ArrayValue)
 		for i := 0; i < int(l); i++ {
+			*elements++
+			if *elements > MAX_DESERIALIZE_ELEMENTS {
+				return fmt.Errorf("vmvalue element count over the uplimit")
+			}
 			v := VmValue{}
-			err := v.deserialize(source, depth+1)
+			err := v.deserialize(source, depth+1, elements)
 			if err != nil {
 				return err
 			}
@@ -370,13 +377,21 @@ func (self *VmValue) deserialize(source *common.ZeroCopySource, depth int) error
 		}
 		mapValue := NewMapValue()
 		for i := 0; i < int(l); i++ {
+			*elements++
+			if *elements > MAX_DESERIALIZE_ELEMENTS {
+				return fmt.Errorf("vmvalue element count over the uplimit")
+			}
 			keyValue := VmValue{}
-			err := keyValue.deserialize(source, depth+1)
+			err := keyValue.deserialize(source, depth+1, elements)
 			if err != nil {
 				return err
 			}
+			*elements++
+			if *elements > MAX_DESERIALIZE_ELEMENTS {
+				return fmt.Errorf("vmvalue element count over the uplimit")
+			}
 			v := VmValue{}
-			err = v.deserialize(source, depth+1)
+			err = v.deserialize(source, depth+1, elements)
 			if err != nil {
 				return err
 			}
@@ -396,8 +411,12 @@ func (self *VmValue) deserialize(source *common.ZeroCopySource, depth int) error
 		}
 		structValue := NewStructValue()
 		for i := 0; i < int(l); i++ {
+			*elements++
+			if *elements > MAX_DESERIALIZE_ELEMENTS {
+				return fmt.Errorf("vmvalue element count over the uplimit")
+			}
 			v := VmValue{}
-			err := v.deserialize(source, depth+1)
+			err := v.deserialize(source, depth+1, elements)
 			if err != nil {
 				return err
 			}

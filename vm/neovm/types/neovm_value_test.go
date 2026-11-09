@@ -264,10 +264,24 @@ func TestVmValue_Deserialize(t *testing.T) {
 	assert.Equal(t, val_m, val_m2)
 }
 
+func TestVmValueDeserializeElementLimit(t *testing.T) {
+	sink := common.NewZeroCopySink(nil)
+	sink.WriteByte(arrayType)
+	sink.WriteVarUint(uint64(MAX_DESERIALIZE_ELEMENTS + 1))
+	for i := 0; i < MAX_DESERIALIZE_ELEMENTS+1; i++ {
+		sink.WriteByte(boolType)
+		sink.WriteBool(true)
+	}
+	var decoded VmValue
+	if err := decoded.Deserialize(common.NewZeroCopySource(sink.Bytes())); err == nil {
+		t.Fatal("deserialization total element limit was not enforced")
+	}
+}
+
 func TestVmValue_DeserializeArray(t *testing.T) {
 	val := VmValue{}
 	sink := common.NewZeroCopySink(nil)
-	for i := 0; i < MAX_COUNT; i++ {
+	for i := 0; i < MAX_STRUCT_DEPTH; i++ {
 		sink.WriteByte(arrayType)
 		sink.WriteVarUint(1)
 	}
@@ -279,7 +293,7 @@ func TestVmValue_DeserializeArray(t *testing.T) {
 
 	val2 := VmValue{}
 	sink2 := common.NewZeroCopySink(nil)
-	for i := 0; i < MAX_COUNT+1; i++ {
+	for i := 0; i < MAX_STRUCT_DEPTH+1; i++ {
 		sink2.WriteByte(arrayType)
 		sink2.WriteVarUint(1)
 	}
@@ -287,7 +301,7 @@ func TestVmValue_DeserializeArray(t *testing.T) {
 	sink2.WriteBool(true)
 	source2 := common.NewZeroCopySource(sink2.Bytes())
 	err = val2.Deserialize(source2)
-	assert.NotNil(t, err)
+	assert.Equal(t, "vmvalue depth over the uplimit", err.Error())
 }
 
 func TestVmValue_DeserializeMap(t *testing.T) {
@@ -295,7 +309,7 @@ func TestVmValue_DeserializeMap(t *testing.T) {
 	sink := common.NewZeroCopySink(nil)
 	sink.WriteByte(mapType)
 	sink.WriteVarUint(1)
-	for i := 0; i < MAX_COUNT-1; i++ {
+	for i := 0; i < MAX_STRUCT_DEPTH-1; i++ {
 		sink.WriteByte(bytearrayType)
 		sink.WriteVarUint(1)
 		sink.WriteByte(1)
@@ -318,7 +332,7 @@ func TestVmValue_DeserializeMap(t *testing.T) {
 	sink2 := common.NewZeroCopySink(nil)
 	sink2.WriteByte(mapType)
 	sink2.WriteVarUint(1)
-	for i := 0; i < MAX_COUNT; i++ {
+	for i := 0; i < MAX_STRUCT_DEPTH; i++ {
 		sink2.WriteByte(bytearrayType)
 		sink2.WriteVarUint(1)
 		sink2.WriteByte(1)
@@ -338,7 +352,7 @@ func TestVmValue_DeserializeMap(t *testing.T) {
 func TestVmValue_DeserializeStruct(t *testing.T) {
 	sink := common.NewZeroCopySink(nil)
 
-	for i := 0; i < MAX_COUNT-1; i++ {
+	for i := 0; i < MAX_STRUCT_DEPTH; i++ {
 		sink.WriteByte(structType)
 		sink.WriteVarUint(1)
 	}
@@ -352,7 +366,7 @@ func TestVmValue_DeserializeStruct(t *testing.T) {
 
 	val2 := VmValue{}
 	sink2 := common.NewZeroCopySink(nil)
-	for i := 0; i < MAX_COUNT+1; i++ {
+	for i := 0; i < MAX_STRUCT_DEPTH+1; i++ {
 		sink2.WriteByte(structType)
 		sink2.WriteVarUint(1)
 	}
