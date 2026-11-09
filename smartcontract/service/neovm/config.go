@@ -36,6 +36,7 @@ var (
 	UINT_DEPLOY_CODE_LEN_GAS         uint64 = 200000
 	UINT_INVOKE_CODE_LEN_GAS         uint64 = 20000
 	NATIVE_INVOKE_GAS                uint64 = 1000
+	NATIVE_INVOKE_PER_KB_GAS         uint64 = 1000
 	STORAGE_GET_GAS                  uint64 = 200
 	STORAGE_PUT_GAS                  uint64 = 4000
 	STORAGE_DELETE_GAS               uint64 = 100

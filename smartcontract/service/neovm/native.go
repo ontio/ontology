@@ -57,6 +57,11 @@ func NativeInvoke(service *NeoVmService, engine *vm.Executor) error {
 	if err := args.BuildParamToNativeWithLimit(sink, enforceSizeLimit); err != nil {
 		return err
 	}
+	if enforceSizeLimit {
+		if !service.ContextRef.CheckUseGas(nativeInvokeArgsGas(len(sink.Bytes()))) {
+			return ERR_GAS_INSUFFICIENT
+		}
+	}
 
 	contract := states.ContractInvokeParam{
 		Version: byte(version),
@@ -82,4 +87,8 @@ func NativeInvoke(service *NeoVmService, engine *vm.Executor) error {
 		return err
 	}
 	return engine.EvalStack.PushBytes(result)
+}
+
+func nativeInvokeArgsGas(size int) uint64 {
+	return (uint64(size) + 1023) / 1024 * NATIVE_INVOKE_PER_KB_GAS
 }

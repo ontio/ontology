@@ -37,3 +37,15 @@ func TestVerifyMultiSigGasCostByAttempt(t *testing.T) {
 		t.Fatalf("unexpected dynamic verification cost: got %d, want %d", cost, expected)
 	}
 }
+
+func TestNativeInvokeAndAppCallTrackInputSize(t *testing.T) {
+	if got := nativeInvokeArgsGas(1); got != NATIVE_INVOKE_PER_KB_GAS {
+		t.Fatalf("unexpected native argument gas: %d", got)
+	}
+	if got := nativeInvokeArgsGas(2049); got != 3*NATIVE_INVOKE_PER_KB_GAS {
+		t.Fatalf("unexpected multi-KB native argument gas: %d", got)
+	}
+	if got := appCallCodeGas(PER_UNIT_CODE_LEN * 3); got != 3*UINT_INVOKE_CODE_LEN_GAS {
+		t.Fatalf("unexpected appcall code gas: %d", got)
+	}
+}

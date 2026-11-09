@@ -206,6 +206,11 @@ func (this *NeoVmService) Invoke() (interface{}, error) {
 			if err != nil {
 				return nil, err
 			}
+			if this.Height >= config.GetExecutionAuditFixHeight() {
+				if !this.ContextRef.CheckUseGas(appCallCodeGas(len(code))) {
+					return nil, ERR_GAS_INSUFFICIENT
+				}
+			}
 			service, err := this.ContextRef.NewExecuteEngine(code, types.InvokeNeo)
 			if err != nil {
 				return nil, err
@@ -244,6 +249,10 @@ func (this *NeoVmService) Invoke() (interface{}, error) {
 		return &val, nil
 	}
 	return nil, nil
+}
+
+func appCallCodeGas(codeLen int) uint64 {
+	return uint64(codeLen/PER_UNIT_CODE_LEN) * UINT_INVOKE_CODE_LEN_GAS
 }
 
 // SystemCall provide register service for smart contract to interaction with blockchain
