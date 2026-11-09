@@ -391,6 +391,9 @@ func addAttributes(srvc *native.NativeService) ([]byte, error) {
 	if err != nil {
 		return utils.BYTE_FALSE, fmt.Errorf("add attributes failed, argument 1 error: %s", err)
 	}
+	if num > MAX_NUM {
+		return utils.BYTE_FALSE, fmt.Errorf("too many attributes, max is %d", MAX_NUM)
+	}
 	// next parse each attribute
 	var arg1 = make([]attribute, 0)
 	for i := 0; i < int(num); i++ {
@@ -445,6 +448,9 @@ func addAttributesByIndex(srvc *native.NativeService) ([]byte, error) {
 	num, err := utils.DecodeVarUint(source)
 	if err != nil {
 		return utils.BYTE_FALSE, fmt.Errorf("add attributes failed, argument 1 error: %s", err)
+	}
+	if num > MAX_NUM {
+		return utils.BYTE_FALSE, fmt.Errorf("too many attributes, max is %d", MAX_NUM)
 	}
 	// next parse each attribute
 	var arg1 = make([]attribute, 0)

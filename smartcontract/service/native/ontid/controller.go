@@ -260,6 +260,9 @@ func addAttributesByController(srvc *native.NativeService) ([]byte, error) {
 	if err != nil {
 		return utils.BYTE_FALSE, fmt.Errorf("argument 1 error: %s", err)
 	}
+	if num > MAX_NUM {
+		return utils.BYTE_FALSE, fmt.Errorf("too many attributes, max is %d", MAX_NUM)
+	}
 	var arg1 = make([]attribute, 0)
 	for i := 0; i < int(num); i++ {
 		var v attribute

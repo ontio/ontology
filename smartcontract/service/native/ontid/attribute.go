@@ -139,6 +139,10 @@ func findAttr(srvc *native.NativeService, encId, item []byte) (*utils.Linkedlist
 }
 
 func batchInsertAttr(srvc *native.NativeService, encId []byte, attr []attribute) error {
+	if len(attr) > MAX_NUM {
+		return fmt.Errorf("too many attributes, max is %d", MAX_NUM)
+	}
+
 	for i, v := range attr {
 		err := insertOrUpdateAttr(srvc, encId, &v)
 		if err != nil {
