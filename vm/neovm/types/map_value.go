@@ -20,6 +20,9 @@ package types
 
 import (
 	"sort"
+
+	"github.com/ontio/ontology/vm/neovm/constants"
+	"github.com/ontio/ontology/vm/neovm/errors"
 )
 
 type MapValue struct {
@@ -34,8 +37,10 @@ func (this *MapValue) Set(key, value VmValue) error {
 	if err != nil {
 		return err
 	}
-
 	this.Data[skey] = [2]VmValue{key, value}
+	if len(this.Data) > constants.MAX_MAP_SIZE {
+		return errors.ERR_OVER_MAX_MAP_SIZE
+	}
 	return nil
 }
 

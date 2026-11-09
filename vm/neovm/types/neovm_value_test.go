@@ -118,12 +118,7 @@ func TestVmValue_ConvertNeoVmValueHexString(t *testing.T) {
 	_, err = vm.ConvertNeoVmValueHexString()
 	assert.Nil(t, err)
 
-	bs2 := make([]byte, 0, 64*1024)
-	for i := 0; i < 64*1024+1; i++ {
-		bs2 = append(bs2, byte(1))
-	}
-	vm2, err := VmValueFromBytes(bs2)
-	assert.Nil(t, err)
+	vm2 := VmValue{valType: bytearrayType, byteArray: make([]byte, MAX_NOTIFY_LENGTH+1)}
 	_, err = vm2.ConvertNeoVmValueHexString()
 	assert.NotNil(t, err)
 }
@@ -221,7 +216,7 @@ func TestVmValue_BuildParamToNative(t *testing.T) {
 }
 
 func TestVmValue_BuildParamToNativeSizeLimitGate(t *testing.T) {
-	largeValue, err := VmValueFromBytes(make([]byte, 600*1024))
+	largeValue, err := VmValueFromBytes(make([]byte, 40*1024))
 	if err != nil {
 		t.Fatal(err)
 	}

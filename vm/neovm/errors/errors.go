@@ -34,6 +34,8 @@ var (
 	ERR_INDEX_OUT_OF_BOUND       = errors.New("the index out of bound")
 	ERR_OVER_MAX_ITEM_SIZE       = errors.New("the item over max size")
 	ERR_OVER_MAX_ARRAY_SIZE      = errors.New("the array over max size")
+	ERR_OVER_MAX_MAP_SIZE        = errors.New("the map over max size")
+	ERR_OVER_MAX_MAP_KEY_SIZE    = errors.New("the map key over max size")
 	ERR_OVER_MAX_BIGINTEGER_SIZE = errors.New("the biginteger over max size 32bit")
 	ERR_OUT_OF_GAS               = errors.New("out of gas")
 	ERR_NOT_ARRAY                = errors.New("not array")

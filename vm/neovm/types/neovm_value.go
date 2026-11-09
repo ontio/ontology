@@ -707,6 +707,9 @@ func (self *VmValue) GetMapKey() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if len(val) > constants.MAX_MAP_KEY_SIZE {
+		return "", errors.ERR_OVER_MAX_MAP_KEY_SIZE
+	}
 	return string(val), nil
 }
 
