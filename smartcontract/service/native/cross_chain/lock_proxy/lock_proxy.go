@@ -161,6 +161,12 @@ func Lock(native *native.NativeService) ([]byte, error) {
 	if lockParam.SourceAssetHash != ontContract && lockParam.SourceAssetHash != ongContract {
 		return utils.BYTE_FALSE, fmt.Errorf("[Lock] only support ont/ong lock, expect:%s or %s, but got:%s", hex.EncodeToString(ontContract[:]), hex.EncodeToString(ongContract[:]), hex.EncodeToString(lockParam.SourceAssetHash[:]))
 	}
+	if lockParam.FromAddress == contract {
+		return utils.BYTE_FALSE, fmt.Errorf("[Lock] lock proxy cannot lock its own balance")
+	}
+	if !native.ContextRef.CheckWitness(lockParam.FromAddress) {
+		return utils.BYTE_FALSE, fmt.Errorf("[Lock] from address witness check failed")
+	}
 
 	// transfer ont or ong from FromAddress to lockContract
 	state := ont.TransferState{
