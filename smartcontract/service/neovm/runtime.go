@@ -170,7 +170,9 @@ func RuntimeLog(service *NeoVmService, engine *vm.Executor) error {
 	}
 	context := service.ContextRef.CurrentContext()
 	txHash := service.Tx.Hash()
-	PushSmartCodeEvent(txHash, 0, types.ACTION_EVENT_LOG, &event.LogEventArgs{TxHash: txHash, ContractAddress: context.ContractAddress, Message: string(item)})
+	if !service.PreExec {
+		PushSmartCodeEvent(txHash, 0, types.ACTION_EVENT_LOG, &event.LogEventArgs{TxHash: txHash, ContractAddress: context.ContractAddress, Message: string(item)})
+	}
 
 	scv := sitem.Dump()
 	log.Debugf("[NeoContract]Debug:%s\n", scv)

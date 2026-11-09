@@ -20,13 +20,14 @@ package neovm
 
 import (
 	"github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/core/types"
 	"github.com/ontio/ontology/events"
 	"github.com/ontio/ontology/events/message"
 )
 
 func PushSmartCodeEvent(txHash common.Uint256, errcode int64, action string, result interface{}) {
-	if events.DefActorPublisher == nil {
+	if events.DefActorPublisher == nil || !config.DefConfig.Common.EnableEventLog {
 		return
 	}
 	smartCodeEvt := &types.SmartCodeEvent{
