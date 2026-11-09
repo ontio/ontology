@@ -72,6 +72,9 @@ func BindProxyHash(native *native.NativeService) ([]byte, error) {
 	if err = utils.ValidateOwner(native, operatorAddress); err != nil {
 		return utils.BYTE_FALSE, fmt.Errorf("[BindProxyHash] checkWitness error:%s", err)
 	}
+	if len(bindParam.TargetHash) == 0 {
+		return utils.BYTE_FALSE, fmt.Errorf("[BindProxyHash] target proxy hash is empty")
+	}
 	native.CacheDB.Put(GenBindProxyKey(contract, bindParam.TargetChainId), utils.GenVarBytesStorageItem(bindParam.TargetHash).ToArray())
 	if config.DefConfig.Common.EnableEventLog {
 		native.Notifications = append(native.Notifications,
@@ -98,6 +101,9 @@ func BindAssetHash(native *native.NativeService) ([]byte, error) {
 	//check witness
 	if err = utils.ValidateOwner(native, operatorAddress); err != nil {
 		return utils.BYTE_FALSE, fmt.Errorf("[BindAssetHash] checkWitness error:%s", err)
+	}
+	if len(bindParam.TargetAssetHash) == 0 {
+		return utils.BYTE_FALSE, fmt.Errorf("[BindAssetHash] target asset hash is empty")
 	}
 	// store the target asset hash
 	native.CacheDB.Put(GenBindAssetHashKey(contract, bindParam.SourceAssetHash, bindParam.TargetChainId), utils.GenVarBytesStorageItem(bindParam.TargetAssetHash).ToArray())
@@ -195,6 +201,9 @@ func Lock(native *native.NativeService) ([]byte, error) {
 	targetAssetHashBs, err := utils.GetStorageVarBytes(native, GenBindAssetHashKey(contract, lockParam.SourceAssetHash, lockParam.ToChainID))
 	if err != nil {
 		return utils.BYTE_FALSE, fmt.Errorf("[Lock] get bind asset contract hash:%s with chainID:%d error:%s", hex.EncodeToString(lockParam.SourceAssetHash[:]), lockParam.ToChainID, err)
+	}
+	if len(targetAssetHashBs) == 0 {
+		return utils.BYTE_FALSE, fmt.Errorf("[Lock] get bind asset contract hash:%s with chainID:%d contractHash empty", hex.EncodeToString(lockParam.SourceAssetHash[:]), lockParam.ToChainID)
 	}
 	args := Args{
 		TargetAssetHash: targetAssetHashBs,
