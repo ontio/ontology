@@ -41,5 +41,6 @@ var (
 	UINT_DEPLOY_CODE_LEN_GAS uint64 = 200000
 	PER_UNIT_CODE_LEN        uint64 = 1024
 
-	SHA256_GAS uint64 = 10
+	SHA256_GAS           uint64 = 10
+	HOST_COPY_GAS_PER_KB uint64 = 10
 )

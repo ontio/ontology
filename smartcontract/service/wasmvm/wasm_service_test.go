@@ -27,3 +27,15 @@ func TestWasmInvocationGasIncludesCodeAndMemory(t *testing.T) {
 		t.Fatalf("unexpected invocation gas: got %d, want %d", cost, expected)
 	}
 }
+
+func TestHostCopyGasTracksBytes(t *testing.T) {
+	if cost := hostCopyGas(0); cost != 0 {
+		t.Fatalf("unexpected empty copy cost: %d", cost)
+	}
+	if cost := hostCopyGas(1); cost != HOST_COPY_GAS_PER_KB {
+		t.Fatalf("unexpected partial-KB copy cost: %d", cost)
+	}
+	if cost := hostCopyGas(2049); cost != 3*HOST_COPY_GAS_PER_KB {
+		t.Fatalf("unexpected multi-KB copy cost: %d", cost)
+	}
+}

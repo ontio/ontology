@@ -25,6 +25,7 @@ import (
 	"reflect"
 
 	"github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/common/log"
 	"github.com/ontio/ontology/core/payload"
 	"github.com/ontio/ontology/core/types"
@@ -148,6 +149,7 @@ func Checkwitness(proc *exec.Process, dst uint32) uint32 {
 
 func Ret(proc *exec.Process, ptr uint32, len uint32) {
 	self := proc.HostData().(*Runtime)
+	self.checkHostCopyGas(uint64(len))
 	bs, err := ReadWasmMemory(proc, ptr, len)
 	if err != nil {
 		panic(err)
@@ -158,12 +160,14 @@ func Ret(proc *exec.Process, ptr uint32, len uint32) {
 }
 
 func Debug(proc *exec.Process, ptr uint32, len uint32) {
+	self := proc.HostData().(*Runtime)
+	self.checkHostCopyGas(uint64(len))
 	bs, err := ReadWasmMemory(proc, ptr, len)
 	if err != nil {
 		//do not panic on debug
 		return
 	}
-	log.Debugf("[WasmContract]Debug:%s Step %v\n", bs, *proc.HostData().(*Runtime).Service.ExecStep)
+	log.Debugf("[WasmContract]Debug:%s Step %v\n", bs, *self.Service.ExecStep)
 }
 
 func notify(service *WasmVmService, bs []byte) error {
@@ -201,6 +205,7 @@ func InputLength(proc *exec.Process) uint32 {
 
 func GetInput(proc *exec.Process, dst uint32) {
 	self := proc.HostData().(*Runtime)
+	self.checkHostCopyGas(uint64(len(self.Input)))
 	_, err := proc.WriteAt(self.Input, int64(dst))
 	if err != nil {
 		panic(err)
@@ -214,6 +219,7 @@ func CallOutputLength(proc *exec.Process) uint32 {
 
 func GetCallOut(proc *exec.Process, dst uint32) {
 	self := proc.HostData().(*Runtime)
+	self.checkHostCopyGas(uint64(len(self.CallOutPut)))
 	_, err := proc.WriteAt(self.CallOutPut, int64(dst))
 	if err != nil {
 		panic(err)
@@ -235,6 +241,8 @@ func GetCurrentTxHash(proc *exec.Process, ptr uint32) uint32 {
 }
 
 func RaiseException(proc *exec.Process, ptr uint32, len uint32) {
+	self := proc.HostData().(*Runtime)
+	self.checkHostCopyGas(uint64(len))
 	bs, err := ReadWasmMemory(proc, ptr, len)
 	if err != nil {
 		//do not panic on debug
@@ -631,6 +639,16 @@ func (self *Runtime) checkGas(gaslimit uint64) {
 	if err != nil {
 		panic(err)
 	}
+}
+
+func (self *Runtime) checkHostCopyGas(length uint64) {
+	if self.Service.Height >= config.GetExecutionAuditFixHeight() {
+		self.checkGas(hostCopyGas(length))
+	}
+}
+
+func hostCopyGas(length uint64) uint64 {
+	return (length + 1023) / 1024 * HOST_COPY_GAS_PER_KB
 }
 
 func serializeStorageKey(contractAddress common.Address, key []byte) []byte {
