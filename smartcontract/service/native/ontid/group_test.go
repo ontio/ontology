@@ -155,6 +155,16 @@ func TestDeserializeGroup2(t *testing.T) {
 	}
 }
 
+func TestDeserializeGroupRejectsZeroThreshold(t *testing.T) {
+	group := &Group{
+		Members:   []interface{}{[]byte("did:ont:ARY2ekof1eCSetcimGdjqyzUYaVDDPVWmw")},
+		Threshold: 0,
+	}
+	if _, err := deserializeGroup(group.Serialize()); err == nil {
+		t.Fatal("deserializeGroup should reject zero threshold")
+	}
+}
+
 func TestDeserializeGroupRejectsExcessiveSize(t *testing.T) {
 	sink := common.NewZeroCopySink(nil)
 	utils.EncodeVarUint(sink, MAX_GROUP_SIZE+1)

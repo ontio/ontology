@@ -107,7 +107,7 @@ func rDeserialize(data []byte, depth uint, remaining *uint64) (*Group, error) {
 	if err != nil {
 		return nil, fmt.Errorf("error parsing group threshold: %s", err)
 	}
-	if t > uint64(len(g.Members)) {
+	if t == 0 || t > uint64(len(g.Members)) {
 		return nil, fmt.Errorf("invalid threshold")
 	}
 
