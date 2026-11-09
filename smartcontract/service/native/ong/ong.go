@@ -135,7 +135,19 @@ func doApprove(native *native.NativeService, state *ont.TransferStateV2) ([]byte
 		return utils.BYTE_FALSE, errors.NewErr("authentication failed!")
 	}
 	contract := native.ContextRef.CurrentContext().ContractAddress
-	native.CacheDB.Put(ont.GenApproveKey(contract, state.From, state.To), state.Value.MustToStorageItemBytes())
+	approveKey := ont.GenApproveKey(contract, state.From, state.To)
+	if state.Value.IsZero() && native.Height >= config.GetExecutionAuditFixHeight() {
+		raw, err := native.CacheDB.Get(approveKey)
+		if err != nil {
+			return utils.BYTE_FALSE, err
+		}
+		if len(raw) == 0 {
+			return utils.BYTE_TRUE, nil
+		}
+		native.CacheDB.Delete(approveKey)
+		return utils.BYTE_TRUE, nil
+	}
+	native.CacheDB.Put(approveKey, state.Value.MustToStorageItemBytes())
 	return utils.BYTE_TRUE, nil
 
 }

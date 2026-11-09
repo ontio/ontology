@@ -34,6 +34,8 @@ import (
 	"github.com/ontio/ontology/smartcontract/service/native/utils"
 )
 
+const maxTotalAllowanceEntries = 4096
+
 const (
 	TRANSFER_FLAG byte = 1
 	APPROVE_FLAG  byte = 2
@@ -341,9 +343,16 @@ func getTotalAllowance(native *native.NativeService, from common.Address) (resul
 	iter := native.CacheDB.NewIterator(utils.ConcatKey(contract, from[:]))
 	defer iter.Release()
 	r := cstates.NativeTokenBalanceFromInteger(0)
+	var entryCount uint64
 	for has := iter.First(); has; has = iter.Next() {
 		if bytes.Equal(iter.Key(), utils.ConcatKey(contract, from[:])) {
 			continue
+		}
+		if native.Height >= config.GetExecutionAuditFixHeight() {
+			entryCount++
+			if entryCount > maxTotalAllowanceEntries {
+				return result, errors.NewErr("[TotalAllowance] allowance entry count exceeds limit")
+			}
 		}
 		item := new(cstates.StorageItem)
 		err = item.Deserialization(common.NewZeroCopySource(iter.Value()))
@@ -417,22 +426,24 @@ func grantOng(native *native.NativeService, contract, address common.Address, ba
 	if balance != 0 {
 		value := utils.CalcUnbindOng(balance, startOffset, endOffset)
 
-		args, amount, method, err := getApproveArgs(native, contract, utils.OngContractAddress, address, value)
-		if err != nil {
-			return err
-		}
-		if _, err := native.NativeCall(utils.OngContractAddress, method, args); err != nil {
-			return err
-		}
+		if value != 0 || native.Height < config.GetExecutionAuditFixHeight() {
+			args, amount, method, err := getApproveArgs(native, contract, utils.OngContractAddress, address, value)
+			if err != nil {
+				return err
+			}
+			if _, err := native.NativeCall(utils.OngContractAddress, method, args); err != nil {
+				return err
+			}
 
-		if endOffset > config.GetOntHolderUnboundDeadline() {
-			if address != utils.GovernanceContractAddress {
-				args, method, err := getTransferFromArgs(address, contract, address, amount)
-				if err != nil {
-					return err
-				}
-				if _, err := native.NativeCall(utils.OngContractAddress, method, args); err != nil {
-					return err
+			if endOffset > config.GetOntHolderUnboundDeadline() {
+				if address != utils.GovernanceContractAddress {
+					args, method, err := getTransferFromArgs(address, contract, address, amount)
+					if err != nil {
+						return err
+					}
+					if _, err := native.NativeCall(utils.OngContractAddress, method, args); err != nil {
+						return err
+					}
 				}
 			}
 		}
