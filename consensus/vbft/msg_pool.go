@@ -84,7 +84,7 @@ func (pool *MsgPool) AddMsg(msg BftConsensusMsg) {
 
 	blkNum := msg.GetBlockNum()
 	currNum := pool.server.GetCurrentBlockNo()
-	if blkNum > currNum+pool.historyLen || blkNum < currNum {
+	if blkNum > currNum+pool.historyLen || (currNum > 0 && blkNum < currNum-1) {
 		return
 	}
 
