@@ -109,3 +109,15 @@ func TestGenesisChainConfig(t *testing.T) {
 	}
 	t.Logf("TestGenesisChainConfig succ: %v", chainconfig.PosTable)
 }
+
+func TestGenesisChainConfigRejectsInsufficientPeers(t *testing.T) {
+	config, err := constructConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	config.Peers = config.Peers[:len(config.Peers)-1]
+
+	if _, err := GenesisChainConfig(config, config.Peers, common.Uint256{}, 1); err == nil {
+		t.Fatal("insufficient consensus peers must return an error")
+	}
+}

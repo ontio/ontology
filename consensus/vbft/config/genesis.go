@@ -114,6 +114,12 @@ func genConsensusPayload(cfg *config.VBFTConfig, txhash common.Uint256, height u
 
 // GenesisChainConfig return chainconfig
 func GenesisChainConfig(conf *config.VBFTConfig, peers []*config.VBFTPeerStakeInfo, txhash common.Uint256, height uint32) (*ChainConfig, error) {
+	if conf == nil || conf.K == 0 {
+		return nil, fmt.Errorf("invalid consensus config")
+	}
+	if len(peers) < int(conf.K) {
+		return nil, fmt.Errorf("consensus peer count %d is less than K %d", len(peers), conf.K)
+	}
 	sort.SliceStable(peers, func(i, j int) bool {
 		if peers[i].InitPos > peers[j].InitPos {
 			return true
