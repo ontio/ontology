@@ -21,6 +21,8 @@ package localrpc
 
 import (
 	"fmt"
+	"mime"
+	"net"
 	"net/http"
 	"strconv"
 
@@ -45,11 +47,57 @@ func StartLocalServer() error {
 	rpcMux.HandleFunc("setdebuginfo", SetDebugInfo)
 
 	mux := http.NewServeMux()
-	mux.Handle("/", rpcMux)
+	mux.Handle("/", localOnlyHandler(rpcMux))
 	server := httpserver.New(mux)
 	server.Addr = LOCAL_HOST + ":" + strconv.Itoa(int(cfg.DefConfig.Rpc.HttpLocalPort))
 	if err := server.ListenAndServe(); err != nil {
 		return fmt.Errorf("ListenAndServe error:%s", err)
 	}
 	return nil
+}
+
+func localOnlyHandler(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || contentType != "application/json" {
+			http.Error(w, "content type must be application/json", http.StatusUnsupportedMediaType)
+			return
+		}
+		if r.Header.Get("Origin") != "" {
+			http.Error(w, "cross-origin requests are not allowed", http.StatusForbidden)
+			return
+		}
+		host := r.Host
+		if parsedHost, _, err := net.SplitHostPort(r.Host); err == nil {
+			host = parsedHost
+		}
+		if host != "localhost" {
+			ip := net.ParseIP(host)
+			if ip == nil || !ip.IsLoopback() {
+				http.Error(w, "request host must be loopback", http.StatusForbidden)
+				return
+			}
+		}
+		next.ServeHTTP(noCORSResponseWriter{ResponseWriter: w}, r)
+	})
+}
+
+type noCORSResponseWriter struct {
+	http.ResponseWriter
+}
+
+func (w noCORSResponseWriter) WriteHeader(statusCode int) {
+	w.Header().Del("Access-Control-Allow-Origin")
+	w.Header().Del("Access-Control-Allow-Headers")
+	w.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (w noCORSResponseWriter) Write(data []byte) (int, error) {
+	w.Header().Del("Access-Control-Allow-Origin")
+	w.Header().Del("Access-Control-Allow-Headers")
+	return w.ResponseWriter.Write(data)
 }
