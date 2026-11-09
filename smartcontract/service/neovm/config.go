@@ -55,6 +55,7 @@ var (
 	KEYS_GAS                         uint64 = 1
 	VALUES_GAS                       uint64 = 1
 	OPCODE_GAS                       uint64 = 1
+	MEMORY_OP_GAS_PER_KB             uint64 = 1000
 
 	PER_UNIT_CODE_LEN    = 1024
 	METHOD_LENGTH_LIMIT  = 1024
@@ -128,6 +129,7 @@ var (
 	SHA256_NAME               = "SHA256"
 	HASH160_NAME              = "HASH160"
 	HASH256_NAME              = "HASH256"
+	CAT_NAME                  = "CAT"
 	VERIFY_NAME               = "VERIFY"
 	KEYS_NAME                 = "KEYS"
 	VALUES_NAME               = "VALUES"

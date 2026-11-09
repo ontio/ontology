@@ -20,11 +20,13 @@ package neovm
 
 import (
 	"testing"
+
+	vm "github.com/ontio/ontology/vm/neovm"
 )
 
 func TestVerifyMultiSigGasCostByAttempt(t *testing.T) {
 	gasTable := map[string]uint64{RUNTIME_VERIFYMUTISIG_NAME: RUNTIME_VERIFYMUTISIG_GAS}
-	legacyCost, err := GasPrice(gasTable, nil, RUNTIME_VERIFYMUTISIG_NAME)
+	legacyCost, err := GasPrice(gasTable, nil, RUNTIME_VERIFYMUTISIG_NAME, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,6 +37,33 @@ func TestVerifyMultiSigGasCostByAttempt(t *testing.T) {
 	expected := 2 * 4 * RUNTIME_VERIFYMUTISIG_VERIFY_GAS
 	if cost := VerifyMultiSigAttemptGas(4, 2); cost != expected {
 		t.Fatalf("unexpected dynamic verification cost: got %d, want %d", cost, expected)
+	}
+}
+
+func TestCatGasCostByBytes(t *testing.T) {
+	engine := vm.NewExecutor(nil, vm.VmFeatureFlag{})
+	if err := engine.EvalStack.PushBytes(make([]byte, 1024)); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.EvalStack.PushBytes(make([]byte, 2048)); err != nil {
+		t.Fatal(err)
+	}
+	// CAT concatenates both operands, so 1KB + 2KB must be priced as 3KB.
+	cost, err := CatGasCost(engine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := 3 * MEMORY_OP_GAS_PER_KB; cost != want {
+		t.Fatalf("unexpected CAT cost: got %d, want %d", cost, want)
+	}
+}
+
+func TestVariableGasOpcode(t *testing.T) {
+	if !VariableGasOpcode(vm.CAT) {
+		t.Fatal("CAT must be repriced on every execution")
+	}
+	if VariableGasOpcode(vm.APPEND) {
+		t.Fatal("APPEND does not copy its operand and must keep a constant price")
 	}
 }
 

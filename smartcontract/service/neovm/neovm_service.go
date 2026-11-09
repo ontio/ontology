@@ -144,7 +144,7 @@ func (this *NeoVmService) Invoke() (interface{}, error) {
 	var gasTable [256]uint64
 	for {
 		//check the execution step count
-		if this.PreExec && !this.ContextRef.CheckExecStep() {
+		if (this.PreExec || this.Height >= config.GetExecutionAuditFixHeight()) && !this.ContextRef.CheckExecStep() {
 			return nil, VM_EXEC_STEP_EXCEED
 		}
 		if this.Engine.Context == nil {
@@ -161,15 +161,17 @@ func (this *NeoVmService) Invoke() (interface{}, error) {
 		price := gasTable[opCode]
 		if opCode >= vm.PUSHBYTES1 && opCode <= vm.PUSHBYTES75 {
 			price = OPCODE_GAS
-		} else if price == 0 {
+		} else if price == 0 || VariableGasOpcode(opCode) {
 			opExec := vm.OpExecList[opCode]
-			p, err := GasPrice(this.GasTable, this.Engine, opExec.Name)
+			p, err := GasPrice(this.GasTable, this.Engine, opExec.Name, this.Height)
 			if err != nil {
 				return nil, err
 			}
 			price = p
-			// note: this works because the gas fee for opcode is constant
-			gasTable[opCode] = price
+			// the gas fee of a constant-price opcode never changes, so it can be cached
+			if !VariableGasOpcode(opCode) {
+				gasTable[opCode] = price
+			}
 		}
 
 		if !this.ContextRef.CheckUseGas(price) {
@@ -273,7 +275,7 @@ func (this *NeoVmService) SystemCall(engine *vm.Executor) error {
 	if !ok {
 		return errors.NewErr(fmt.Sprintf("[SystemCall] the given service is not supported: %s", serviceName))
 	}
-	price, err := GasPrice(this.GasTable, engine, serviceName)
+	price, err := GasPrice(this.GasTable, engine, serviceName, this.Height)
 	if err != nil {
 		return err
 	}
