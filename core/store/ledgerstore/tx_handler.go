@@ -302,8 +302,6 @@ func SaveNotify(eventStore scommon.EventStore, txHash common.Uint256, notify *ev
 	if err := eventStore.SaveEventNotifyByTx(txHash, notify); err != nil {
 		return fmt.Errorf("SaveEventNotifyByTx error %s", err)
 	}
-	PushSmartCodeEvent(txHash, 0, types.ACTION_EVENT_NOTIFY, notify)
-	PushEthSmartCodeEvent(notify, blk)
 	return nil
 }
 

@@ -974,6 +974,10 @@ func (this *LedgerStoreImp) submitBlock(block *types.Block, crossChainMsg *types
 	this.setCurrentBlock(blockHeight, blockHash)
 
 	if events.DefActorPublisher != nil {
+		for _, notify := range result.Notify {
+			PushSmartCodeEvent(notify.TxHash, 0, types.ACTION_EVENT_NOTIFY, notify)
+			PushEthSmartCodeEvent(notify, block)
+		}
 		events.DefActorPublisher.Publish(
 			message.TOPIC_SAVE_BLOCK_COMPLETE,
 			&message.SaveBlockCompleteMsg{
