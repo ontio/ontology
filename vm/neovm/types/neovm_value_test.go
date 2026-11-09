@@ -220,6 +220,28 @@ func TestVmValue_BuildParamToNative(t *testing.T) {
 	assert.Equal(t, "010109ffffffffffffffff00000568656c6c6f", common.ToHexString(sink.Bytes()))
 }
 
+func TestVmValue_BuildParamToNativeSizeLimitGate(t *testing.T) {
+	largeValue, err := VmValueFromBytes(make([]byte, 600*1024))
+	if err != nil {
+		t.Fatal(err)
+	}
+	array := NewArrayValue()
+	if err := array.Append(largeValue); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.Append(largeValue); err != nil {
+		t.Fatal(err)
+	}
+	value := VmValueFromArrayVal(array)
+
+	if err := value.BuildParamToNativeWithLimit(common.NewZeroCopySink(nil), false); err != nil {
+		t.Fatalf("legacy serialization rejected oversized parameters: %v", err)
+	}
+	if err := value.BuildParamToNativeWithLimit(common.NewZeroCopySink(nil), true); err == nil {
+		t.Fatal("activated serialization accepted oversized parameters")
+	}
+}
+
 func TestVmValueFromUint64(t *testing.T) {
 	val := VmValueFromUint64(math.MaxUint64)
 	assert.Equal(t, val.valType, bigintType)

@@ -152,14 +152,18 @@ func (self *VmValue) AsBytes() ([]byte, error) {
 }
 
 func (self *VmValue) BuildParamToNative(sink *common.ZeroCopySink) error {
+	return self.BuildParamToNativeWithLimit(sink, true)
+}
+
+func (self *VmValue) BuildParamToNativeWithLimit(sink *common.ZeroCopySink, enforceSizeLimit bool) error {
 	b := self.CircularRefAndDepthDetection()
 	if b {
 		return fmt.Errorf("build param to native: can not serialize circular reference data")
 	}
-	return self.buildParamToNative(sink)
+	return self.buildParamToNative(sink, enforceSizeLimit)
 }
 
-func (self *VmValue) buildParamToNative(sink *common.ZeroCopySink) error {
+func (self *VmValue) buildParamToNative(sink *common.ZeroCopySink, enforceSizeLimit bool) error {
 	switch self.valType {
 	case bytearrayType:
 		sink.WriteVarBytes(self.byteArray)
@@ -178,14 +182,14 @@ func (self *VmValue) buildParamToNative(sink *common.ZeroCopySink) error {
 	case arrayType:
 		sink.WriteVarBytes(common.BigIntToNeoBytes(big.NewInt(int64(len(self.array.Data)))))
 		for _, v := range self.array.Data {
-			err := v.BuildParamToNative(sink)
+			err := v.BuildParamToNativeWithLimit(sink, enforceSizeLimit)
 			if err != nil {
 				return err
 			}
 		}
 	case structType:
 		for _, v := range self.structval.Data {
-			err := v.BuildParamToNative(sink)
+			err := v.BuildParamToNativeWithLimit(sink, enforceSizeLimit)
 			if err != nil {
 				return err
 			}
@@ -198,7 +202,7 @@ func (self *VmValue) buildParamToNative(sink *common.ZeroCopySink) error {
 	default:
 		panic("unreachable!")
 	}
-	if sink.Size() > constants.MAX_BYTEARRAY_SIZE {
+	if enforceSizeLimit && sink.Size() > constants.MAX_BYTEARRAY_SIZE {
 		return fmt.Errorf("build param to native: can not serialize length over the uplimit")
 	}
 	return nil

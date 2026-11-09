@@ -22,6 +22,7 @@ import (
 	"fmt"
 
 	"github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/smartcontract/service/native"
 	"github.com/ontio/ontology/smartcontract/states"
 	vm "github.com/ontio/ontology/vm/neovm"
@@ -52,7 +53,8 @@ func NativeInvoke(service *NeoVmService, engine *vm.Executor) error {
 		return err
 	}
 	sink := new(common.ZeroCopySink)
-	if err := args.BuildParamToNative(sink); err != nil {
+	enforceSizeLimit := service.Height >= config.GetExecutionAuditFixHeight()
+	if err := args.BuildParamToNativeWithLimit(sink, enforceSizeLimit); err != nil {
 		return err
 	}
 
