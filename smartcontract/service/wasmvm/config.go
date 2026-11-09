@@ -18,16 +18,18 @@
 package wasmvm
 
 var (
-	TIMESTAMP_GAS        uint64 = 1
-	BLOCK_HEGHT_GAS      uint64 = 1
-	SELF_ADDRESS_GAS     uint64 = 1
-	CALLER_ADDRESS_GAS   uint64 = 1
-	ENTRY_ADDRESS_GAS    uint64 = 1
-	CHECKWITNESS_GAS     uint64 = 200
-	CALL_CONTRACT_GAS    uint64 = 10
-	CONTRACT_CREATE_GAS  uint64 = 20000000
-	CONTRACT_MIGRATE_GAS uint64 = 20000000
-	NATIVE_INVOKE_GAS    uint64 = 1000
+	TIMESTAMP_GAS                   uint64 = 1
+	BLOCK_HEGHT_GAS                 uint64 = 1
+	SELF_ADDRESS_GAS                uint64 = 1
+	CALLER_ADDRESS_GAS              uint64 = 1
+	ENTRY_ADDRESS_GAS               uint64 = 1
+	CHECKWITNESS_GAS                uint64 = 200
+	CALL_CONTRACT_GAS               uint64 = 10
+	CALL_CONTRACT_CODE_GAS_PER_KB   uint64 = 1000
+	CALL_CONTRACT_MEMORY_GAS_PER_KB uint64 = 100
+	CONTRACT_CREATE_GAS             uint64 = 20000000
+	CONTRACT_MIGRATE_GAS            uint64 = 20000000
+	NATIVE_INVOKE_GAS               uint64 = 1000
 
 	CURRENT_BLOCK_HASH_GAS uint64 = 100
 	CURRENT_TX_HASH_GAS    uint64 = 100

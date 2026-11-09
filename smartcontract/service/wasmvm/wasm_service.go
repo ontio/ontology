@@ -33,6 +33,7 @@ import (
 	"github.com/ontio/ontology/smartcontract/states"
 	"github.com/ontio/ontology/smartcontract/storage"
 	"github.com/ontio/wagon/exec"
+	"github.com/ontio/wagon/wasm"
 )
 
 type WasmVmService struct {
@@ -187,6 +188,13 @@ func invokeInterpreter(this *WasmVmService, contract *states.WasmContractParam, 
 		CodeCache.Add(contract.Address.ToHexString(), compiled)
 	}
 
+	if this.Height >= config.GetExecutionAuditFixHeight() {
+		initialMemory := compiledInitialMemory(compiled)
+		if err := checkGasInner(this.GasLimit, wasmInvocationGas(uint64(len(wasmCode)), initialMemory)); err != nil {
+			return nil, err
+		}
+	}
+
 	vm, err := exec.NewVMWithCompiled(compiled, WASM_MEM_LIMITATION)
 	if err != nil {
 		return nil, VM_INIT_FAULT
@@ -236,6 +244,23 @@ func invokeInterpreter(this *WasmVmService, contract *states.WasmContractParam, 
 	}
 
 	return host.Output, nil
+}
+
+func compiledInitialMemory(compiled *exec.CompiledModule) uint64 {
+	if compiled == nil || compiled.RawModule == nil || compiled.RawModule.Memory == nil {
+		return 0
+	}
+	var initialMemory uint64
+	for _, memory := range compiled.RawModule.Memory.Entries {
+		initialMemory += uint64(memory.Limits.Initial) * wasm.WasmPageSize
+	}
+	return initialMemory
+}
+
+func wasmInvocationGas(codeSize, initialMemory uint64) uint64 {
+	codeCost := (codeSize + 1023) / 1024 * CALL_CONTRACT_CODE_GAS_PER_KB
+	memoryCost := (initialMemory + 1023) / 1024 * CALL_CONTRACT_MEMORY_GAS_PER_KB
+	return codeCost + memoryCost
 }
 
 func (self *WasmVmService) DeployContract(code []byte, vmType uint32, name, version, author,
