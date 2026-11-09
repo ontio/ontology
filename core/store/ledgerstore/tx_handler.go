@@ -34,6 +34,7 @@ import (
 	scommon "github.com/ontio/ontology/core/store/common"
 	"github.com/ontio/ontology/core/store/overlaydb"
 	"github.com/ontio/ontology/core/types"
+	coreutils "github.com/ontio/ontology/core/utils"
 	"github.com/ontio/ontology/errors"
 	"github.com/ontio/ontology/smartcontract"
 	"github.com/ontio/ontology/smartcontract/event"
@@ -160,8 +161,7 @@ func (self *StateStore) HandleDeployTransaction(store store.LedgerStore, overlay
 func (self *StateStore) HandleInvokeTransaction(store store.LedgerStore, overlay *overlaydb.OverlayDB, gasTable map[string]uint64, cache *storage.CacheDB,
 	tx *types.Transaction, block *types.Block, notify *event.ExecuteNotify) ([]common.Uint256, error) {
 	invoke := tx.Payload.(*payload.InvokeCode)
-	code := invoke.Code
-	sysTransFlag := bytes.Compare(code, ninit.COMMIT_DPOS_BYTES) == 0 || block.Header.Height == 0
+	sysTransFlag := isSystemTransaction(tx, block.Header.Height)
 
 	isCharge := !sysTransFlag && tx.GasPrice != 0
 
@@ -305,6 +305,17 @@ func SaveNotify(eventStore scommon.EventStore, txHash common.Uint256, notify *ev
 	PushSmartCodeEvent(txHash, 0, types.ACTION_EVENT_NOTIFY, notify)
 	PushEthSmartCodeEvent(notify, blk)
 	return nil
+}
+
+func isSystemTransaction(tx *types.Transaction, blockHeight uint32) bool {
+	if blockHeight == 0 {
+		return true
+	}
+	if blockHeight < sysconfig.GetExecutionAuditFixHeight() {
+		invoke, ok := tx.Payload.(*payload.InvokeCode)
+		return ok && bytes.Equal(invoke.Code, ninit.COMMIT_DPOS_BYTES)
+	}
+	return tx.Hash() == coreutils.CreateGovernaceTransaction(blockHeight).Hash()
 }
 
 func genNativeTransferCode(from, to common.Address, value uint64) []byte {

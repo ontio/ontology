@@ -24,11 +24,40 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+
+	"github.com/ontio/ontology/common/config"
+	coreutils "github.com/ontio/ontology/core/utils"
 )
 
 func TestTuneGasFeeByHeightZeroRound(t *testing.T) {
 	if got := tuneGasFeeByHeight(math.MaxUint32, 42, 0, 100); got != 42 {
 		t.Fatalf("zero gas round returned %d, want original gas", got)
+	}
+}
+
+func TestSystemTransactionDetectionByHeight(t *testing.T) {
+	oldNetwork := config.DefConfig.P2PNode.NetworkId
+	config.DefConfig.P2PNode.NetworkId = config.NETWORK_ID_MAIN_NET
+	t.Cleanup(func() {
+		config.DefConfig.P2PNode.NetworkId = oldNetwork
+	})
+	activationHeight := config.GetExecutionAuditFixHeight()
+
+	systemTx := coreutils.CreateGovernaceTransaction(activationHeight)
+	if !isSystemTransaction(systemTx, activationHeight) {
+		t.Fatal("genuine governance transaction was not recognized")
+	}
+	mutable := systemTx.IntoMutable()
+	mutable.Nonce++
+	malicious, err := mutable.IntoImmutable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if isSystemTransaction(malicious, activationHeight) {
+		t.Fatal("user transaction reusing governance bytecode was treated as system")
+	}
+	if !isSystemTransaction(malicious, activationHeight-1) {
+		t.Fatal("legacy height behavior changed")
 	}
 }
 
