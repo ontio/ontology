@@ -285,9 +285,13 @@ func (tp *TXPool) GetTxPool(byCount bool, height uint32) ([]*VerifiedTx, []*type
 	tp.RLock()
 
 	eiplst := make([]Transactions, 0, len(tp.eipTxPool))
-	for _, list := range tp.eipTxPool {
+	for addr, list := range tp.eipTxPool {
 		// group by account
 		curEipTxs := list.Heading()
+		nonceInfo := tp.userLatestEiptxHeight[addr]
+		if nonceInfo == nil || len(curEipTxs) == 0 || uint64(curEipTxs[0].Nonce) != nonceInfo.Nonce {
+			continue
+		}
 		eiplst = append(eiplst, curEipTxs)
 	}
 	eipTxs := tp.selectSortEIP155WithLock(eiplst)
