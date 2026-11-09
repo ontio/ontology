@@ -31,15 +31,9 @@ import (
 )
 
 func GetPasswd(ctx *cli.Context) ([]byte, error) {
-	var passwd []byte
-	var err error
-	if ctx.IsSet(utils.GetFlagName(utils.AccountPassFlag)) {
-		passwd = []byte(ctx.String(utils.GetFlagName(utils.AccountPassFlag)))
-	} else {
-		passwd, err = password.GetAccountPassword()
-		if err != nil {
-			return nil, fmt.Errorf("input password error: %s", err)
-		}
+	passwd, err := password.GetAccountPassword()
+	if err != nil {
+		return nil, fmt.Errorf("input password error: %s", err)
 	}
 	return passwd, nil
 }
@@ -144,7 +138,7 @@ func IsBase58Address(address string) bool {
 	return err == nil
 }
 
-//ParseAddress return base58 address from base58, label or index
+// ParseAddress return base58 address from base58, label or index
 func ParseAddress(address string, ctx *cli.Context) (string, error) {
 	if IsBase58Address(address) {
 		return address, nil

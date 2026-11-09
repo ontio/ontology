@@ -93,7 +93,6 @@ func setupAPP() *cli.App {
 		//account setting
 		utils.WalletFileFlag,
 		utils.AccountAddressFlag,
-		utils.AccountPassFlag,
 		//consensus setting
 		utils.EnableConsensusFlag,
 		utils.MaxTxInBlockFlag,

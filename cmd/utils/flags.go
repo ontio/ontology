@@ -216,11 +216,6 @@ var (
 	}
 
 	//Account setting
-	AccountPassFlag = cli.StringFlag{
-		Name:   "password,p",
-		Hidden: true,
-		Usage:  "Account `<password>` when Ontology node starts.",
-	}
 	AccountAddressFlag = cli.StringFlag{
 		Name:  "account,a",
 		Usage: "Account `<address>` when the Ontology node starts. If not specific, using default account instead",

@@ -113,7 +113,6 @@ var AppHelpFlagGroups = []flagGroup{
 		Flags: []cli.Flag{
 			utils.WalletFileFlag,
 			utils.AccountAddressFlag,
-			utils.AccountPassFlag,
 			utils.AccountDefaultFlag,
 			utils.AccountKeylenFlag,
 			utils.AccountSetDefaultFlag,
