@@ -26,6 +26,7 @@ import (
 
 	common2 "github.com/ethereum/go-ethereum/common"
 	"github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/constants"
 	"github.com/ontio/ontology/smartcontract/event"
 	evm2 "github.com/ontio/ontology/smartcontract/service/evm"
 	"github.com/ontio/ontology/smartcontract/service/native"
@@ -71,9 +72,13 @@ func EVMInvoke(native *native.NativeService) ([]byte, error) {
 	// Create a new context to be used in the EVM environment
 	blockContext := evm2.NewEVMBlockContext(native.Height, native.Time, native.Store)
 	gasLeft, gasPrice := native.ContextRef.GetGasInfo()
+	evmGasPrice := new(big.Int).SetUint64(gasPrice)
+	if native.Height >= config2.GetExecutionAuditFixHeight() {
+		evmGasPrice.Mul(evmGasPrice, new(big.Int).SetUint64(constants.GWei))
+	}
 	txctx := evm.TxContext{
 		Origin:   common2.Address(native.Tx.Payer),
-		GasPrice: big.NewInt(0).SetUint64(gasPrice),
+		GasPrice: evmGasPrice,
 	}
 	statedb := storage.NewStateDB(native.CacheDB, common2.Hash(native.Tx.Hash()), common2.Hash(native.BlockHash), ong.OngBalanceHandle{})
 	config := params.GetChainConfig(config2.DefConfig.P2PNode.EVMChainId)
