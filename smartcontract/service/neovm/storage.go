@@ -22,6 +22,7 @@ import (
 	"fmt"
 
 	"github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/core/states"
 	"github.com/ontio/ontology/errors"
 	vm "github.com/ontio/ontology/vm/neovm"
@@ -117,6 +118,10 @@ func StorageGetReadOnlyContext(service *NeoVmService, engine *vm.Executor) error
 }
 
 func checkStorageContext(service *NeoVmService, context *StorageContext) error {
+	if service.Height >= config.GetExecutionAuditFixHeight() &&
+		context.Address != service.ContextRef.CurrentContext().ContractAddress {
+		return errors.NewErr("[CheckStorageContext] storage context belongs to another contract")
+	}
 	item, _, err := service.CacheDB.GetContract(context.Address)
 	if err != nil || item == nil {
 		return errors.NewDetailErr(err, errors.ErrNoCode, "[CheckStorageContext] get context fail!")
