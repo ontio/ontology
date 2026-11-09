@@ -365,22 +365,54 @@ func GetBalancesV2(addrs []string) (*BalancesOfRsp, error) {
 		NativeTokens: make([]NativeTokenBalance, len(addrs)),
 	}
 	tokens := []common.Address{utils.OntContractAddress, utils.OngContractAddress}
-	var height uint32
+	addresses := make([]common.Address, len(addrs))
 	for i, addr := range addrs {
 		address, err := common.AddressFromBase58(addr)
 		if err != nil {
 			return nil, fmt.Errorf("invalid address %s: %w", addr, err)
 		}
-		balances, h, err := GetNativeTokenBalance(0, tokens, address, true)
-		if err != nil {
-			return nil, fmt.Errorf("get balance for %s error: %w", addr, err)
+		addresses[i] = address
+	}
+
+	txes := make([]*types.Transaction, 0, len(addresses)*len(tokens))
+	for _, address := range addresses {
+		for _, token := range tokens {
+			mutable, err := NewNativeInvokeTransaction(0, 0, token, 0, "balanceOfV2", []interface{}{address[:]})
+			if err != nil {
+				return nil, fmt.Errorf("NewNativeInvokeTransaction error:%s", err)
+			}
+			tx, err := mutable.IntoImmutable()
+			if err != nil {
+				return nil, err
+			}
+			txes = append(txes, tx)
+		}
+	}
+	results, height, err := bactor.PreExecuteContractBatch(txes, true)
+	if err != nil {
+		return nil, fmt.Errorf("PreExecuteContractBatch error:%s", err)
+	}
+	if len(results) != len(txes) {
+		return nil, fmt.Errorf("PreExecuteContractBatch returned %d results, want %d", len(results), len(txes))
+	}
+	for i, addr := range addrs {
+		balances := make([]states.NativeTokenBalance, len(tokens))
+		for j := range tokens {
+			result := results[i*len(tokens)+j]
+			if result.State == 0 {
+				return nil, fmt.Errorf("prepare invoke for %s failed", addr)
+			}
+			data, err := hex.DecodeString(result.Result.(string))
+			if err != nil {
+				return nil, fmt.Errorf("hex.DecodeString error:%s", err)
+			}
+			balances[j] = states.NativeTokenBalance{Balance: bigint.New(common.BigIntFromNeoBytes(data))}
 		}
 		resp.NativeTokens[i] = NativeTokenBalance{
 			Addr: addr,
 			Ont:  balances[0].String(),
 			Ong:  balances[1].String(),
 		}
-		height = h
 	}
 	resp.Height = fmt.Sprintf("%d", height)
 	return resp, nil
