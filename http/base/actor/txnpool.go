@@ -24,6 +24,7 @@ import (
 
 	"github.com/ontio/ontology-eventbus/actor"
 	"github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/core/types"
 	ontErrors "github.com/ontio/ontology/errors"
 	tcomn "github.com/ontio/ontology/txnpool/common"
@@ -41,11 +42,14 @@ func SetTxnPoolPid(actr *actor.PID) {
 	txnPoolPid = actr
 }
 
-//append transaction to pool to txpool actor
+// append transaction to pool to txpool actor
 func AppendTxToPool(txn *types.Transaction) (ontErrors.ErrCode, string) {
 	if DisableSyncVerifyTx {
 		txPoolService.AppendTransactionAsync(tcomn.HttpSender, txn)
 		return ontErrors.ErrNoError, ""
+	}
+	if txn.IsEipTx() && txn.GasLimit > config.DefConfig.Common.ETHTxGasLimit {
+		return ontErrors.ErrETHTxGaslimitExceed, "EIP155 transaction gas limit exceeds policy"
 	}
 	//add Pre Execute Contract
 	_, err := PreExecuteContract(txn)
@@ -56,7 +60,7 @@ func AppendTxToPool(txn *types.Transaction) (ontErrors.ErrCode, string) {
 	return msg.Err, msg.Desc
 }
 
-//GetTxFromPool from txpool actor
+// GetTxFromPool from txpool actor
 func GetTxFromPool(hash common.Uint256) (tcomn.TXEntry, error) {
 	txn := txPoolService.GetTransaction(hash)
 	if txn == nil {
@@ -67,12 +71,12 @@ func GetTxFromPool(hash common.Uint256) (tcomn.TXEntry, error) {
 	return tcomn.TXEntry{Tx: txn, Attrs: status.Attrs}, nil
 }
 
-//GetTxnCount from txpool actor
+// GetTxnCount from txpool actor
 func GetTxnCount() []uint32 {
 	return txPoolService.GetTxAmount()
 }
 
-//GetTxnHashList from txpool actor
+// GetTxnHashList from txpool actor
 func GetTxnHashList() []common.Uint256 {
 	return txPoolService.GetTxList()
 }

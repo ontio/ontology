@@ -1269,6 +1269,10 @@ func (this *LedgerStoreImp) PreExecuteContractBatch(txes []*types.Transaction, a
 }
 
 func (this *LedgerStoreImp) PreExecuteEIP155(tx *types3.Transaction, ctx Eip155Context) (*types5.ExecutionResult, *event.ExecuteNotify, error) {
+	if tx.Gas() > config.DefConfig.Common.ETHTxGasLimit {
+		return nil, nil, fmt.Errorf("EIP155 transaction gas limit %d exceeds policy %d",
+			tx.Gas(), config.DefConfig.Common.ETHTxGasLimit)
+	}
 	overlay := this.stateStore.NewOverlayDB()
 	cache := storage.NewCacheDB(overlay)
 
