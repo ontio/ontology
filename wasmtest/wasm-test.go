@@ -441,7 +441,7 @@ func checkExecResult(testCase common3.TestCase, result *store.PreExecResult, exe
 			checkErr(err)
 			if execEnv.Tx.TxType == types.InvokeNeo {
 				val := buildNeoVmValueFromExpect(expect)
-				cv, err := val.ConvertNeoVmValueHexString()
+				cv, _, err := val.ConvertNeoVmValueHexString()
 				checkErr(err)
 				assertEq(cv, result.Result)
 			} else if execEnv.Tx.TxType == types.InvokeWasm {

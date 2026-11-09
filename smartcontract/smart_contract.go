@@ -20,6 +20,7 @@ package smartcontract
 import (
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/ontio/ontology/common"
 	"github.com/ontio/ontology/common/config"
@@ -36,6 +37,8 @@ import (
 
 const (
 	MAX_EXECUTE_ENGINE = 128
+	MAX_NOTIFICATIONS  = 1024
+	MAX_NOTIFY_BYTES   = 16 * 1024
 )
 
 // SmartContract describe smart contract execute engine
@@ -45,6 +48,7 @@ type SmartContract struct {
 	Store         store.LedgerStore  // ledger store
 	Config        *Config
 	Notifications []*event.NotifyEventInfo // all execute smart contract event notify info
+	NotifyBytes   uint64
 	GasTable      map[string]uint64
 	Gas           uint64
 	ExecStep      int
@@ -100,8 +104,30 @@ func (this *SmartContract) PopContext() {
 }
 
 // PushNotifications push smart contract event info
-func (this *SmartContract) PushNotifications(notifications []*event.NotifyEventInfo) {
+func (this *SmartContract) PushNotifications(notifications []*event.NotifyEventInfo) error {
+	if this.Config != nil && this.Config.Height >= config.GetExecutionAuditFixHeight() {
+		if len(this.Notifications)+len(notifications) > MAX_NOTIFICATIONS {
+			return errors.New("notification count exceeds transaction limit")
+		}
+		var addedBytes uint64
+		for _, notification := range notifications {
+			if notification == nil {
+				continue
+			}
+			size := notification.Size
+			if size > math.MaxUint64-addedBytes {
+				return errors.New("notification bytes exceed transaction limit")
+			}
+			addedBytes += size
+		}
+		if addedBytes > math.MaxUint64-this.NotifyBytes ||
+			this.NotifyBytes+addedBytes > MAX_NOTIFY_BYTES {
+			return errors.New("notification bytes exceed transaction limit")
+		}
+		this.NotifyBytes += addedBytes
+	}
 	this.Notifications = append(this.Notifications, notifications...)
+	return nil
 }
 
 func (this *SmartContract) CheckExecStep() bool {

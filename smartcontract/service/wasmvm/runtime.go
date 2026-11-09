@@ -175,18 +175,20 @@ func notify(service *WasmVmService, bs []byte) error {
 		return errors.NewErr("notify length over the uplimit")
 	}
 
-	notify := &event.NotifyEventInfo{ContractAddress: service.ContextRef.CurrentContext().ContractAddress}
+	notify := &event.NotifyEventInfo{ContractAddress: service.ContextRef.CurrentContext().ContractAddress, Size: uint64(len(bs))}
 	val := crossvm_codec.DeserializeNotify(bs)
 	notify.States = val
 
 	notifys := make([]*event.NotifyEventInfo, 1)
 	notifys[0] = notify
-	service.ContextRef.PushNotifications(notifys)
-	return nil
+	return service.ContextRef.PushNotifications(notifys)
 }
 
 func Notify(proc *exec.Process, ptr uint32, l uint32) {
 	self := proc.HostData().(*Runtime)
+	if self.Service.Height >= config.GetExecutionAuditFixHeight() {
+		self.checkGas((uint64(l) + 1023) / 1024 * NOTIFY_GAS_PER_KB)
+	}
 	bs, err := ReadWasmMemory(proc, ptr, l)
 	if err != nil {
 		panic(err)

@@ -43,4 +43,5 @@ var (
 
 	SHA256_GAS           uint64 = 10
 	HOST_COPY_GAS_PER_KB uint64 = 10
+	NOTIFY_GAS_PER_KB    uint64 = 100
 )

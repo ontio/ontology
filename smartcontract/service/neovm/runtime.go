@@ -155,12 +155,21 @@ func RuntimeNotify(service *NeoVmService, engine *vm.Executor) error {
 	}
 
 	context := service.ContextRef.CurrentContext()
-	states, err := item.ConvertNeoVmValueHexString()
+	states, size, err := item.ConvertNeoVmValueHexString()
 	if err != nil {
 		return err
 	}
-	service.Notifications = append(service.Notifications, &event.NotifyEventInfo{ContractAddress: context.ContractAddress, States: states})
+	if service.Height >= config.GetExecutionAuditFixHeight() {
+		if !service.ContextRef.CheckUseGas(notifyGas(size)) {
+			return ERR_GAS_INSUFFICIENT
+		}
+	}
+	service.Notifications = append(service.Notifications, &event.NotifyEventInfo{ContractAddress: context.ContractAddress, States: states, Size: size})
 	return nil
+}
+
+func notifyGas(size uint64) uint64 {
+	return (size + 1023) / 1024 * NOTIFY_GAS_PER_KB
 }
 
 // RuntimeLog push smart contract execute event log to client

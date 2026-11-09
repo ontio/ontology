@@ -242,7 +242,9 @@ func (this *NeoVmService) Invoke() (interface{}, error) {
 			}
 		}
 	}
-	this.ContextRef.PushNotifications(this.Notifications)
+	if err := this.ContextRef.PushNotifications(this.Notifications); err != nil {
+		return nil, err
+	}
 	if this.Engine.EvalStack.Count() != 0 {
 		val, err := this.Engine.EvalStack.Peek(0)
 		if err != nil {

@@ -38,6 +38,7 @@ type NotifyEventInfo struct {
 	States          interface{}
 
 	IsEvm bool
+	Size  uint64 `json:"-"`
 }
 
 type ExecuteNotify struct {
@@ -75,6 +76,7 @@ func NotifyEventInfoFromEvmLog(log *types.StorageLog) *NotifyEventInfo {
 		ContractAddress: common.Address(log.Address),
 		States:          hexutil.Bytes(raw),
 		IsEvm:           true,
+		Size:            uint64(len(raw)),
 	}
 }
 

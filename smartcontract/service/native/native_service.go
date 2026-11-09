@@ -94,7 +94,9 @@ func (this *NativeService) Invoke() ([]byte, error) {
 		return result, errors.NewDetailErr(err, errors.ErrNoCode, "[Invoke] Native serivce function execute error!")
 	}
 	this.ContextRef.PopContext()
-	this.ContextRef.PushNotifications(this.Notifications)
+	if err := this.ContextRef.PushNotifications(this.Notifications); err != nil {
+		return BYTE_FALSE, err
+	}
 	this.ContextRef.PutCrossStateHashes(this.CrossHashes)
 	this.Notifications = notifications
 	this.Input = args

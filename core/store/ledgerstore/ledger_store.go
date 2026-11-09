@@ -1384,7 +1384,7 @@ func (this *LedgerStoreImp) PreExecuteContractWithParam(tx *types.Transaction, p
 		if tx.TxType == types.InvokeNeo { //neovm
 			if result != nil {
 				val := result.(*types2.VmValue)
-				cv, err = val.ConvertNeoVmValueHexString()
+				cv, _, err = val.ConvertNeoVmValueHexString()
 				if err != nil {
 					return stf, err
 				}

@@ -47,7 +47,7 @@ const (
 
 const (
 	MAX_COUNT         = 1024
-	MAX_NOTIFY_LENGTH = 64 * 1024 //64Kb
+	MAX_NOTIFY_LENGTH = 2 * 1024 //2Kb
 )
 
 type VmValue struct {
@@ -207,17 +207,17 @@ func (self *VmValue) buildParamToNative(sink *common.ZeroCopySink, enforceSizeLi
 	}
 	return nil
 }
-func (self *VmValue) ConvertNeoVmValueHexString() (interface{}, error) {
+func (self *VmValue) ConvertNeoVmValueHexString() (interface{}, uint64, error) {
 	var count int
 	var length int
 	res, err := self.convertNeoVmValueHexString(&count, &length)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if length > MAX_NOTIFY_LENGTH {
-		return nil, fmt.Errorf("length over max parameters convert length")
+		return nil, 0, fmt.Errorf("length over max parameters convert length")
 	}
-	return res, nil
+	return res, uint64(length), nil
 }
 
 func (self *VmValue) convertNeoVmValueHexString(count *int, length *int) (interface{}, error) {

@@ -37,7 +37,7 @@ type ContextRef interface {
 	EntryContext() *Context
 	PopContext()
 	CheckWitness(address common.Address) bool
-	PushNotifications(notifications []*event.NotifyEventInfo)
+	PushNotifications(notifications []*event.NotifyEventInfo) error
 	NewExecuteEngine(code []byte, txtype types.TransactionType) (Engine, error)
 	CheckUseGas(gas uint64) bool
 	GetGasInfo() (gasLeft uint64, gasPrice uint64)

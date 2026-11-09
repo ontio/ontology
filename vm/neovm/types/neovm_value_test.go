@@ -101,7 +101,7 @@ func TestSerialize(t *testing.T) {
 	assert.Nil(t, err)
 	arr.Append(bi)
 	val_arr := VmValueFromArrayVal(arr)
-	res_t, err := val_arr.ConvertNeoVmValueHexString()
+	res_t, _, err := val_arr.ConvertNeoVmValueHexString()
 	assert.Nil(t, err)
 	fmt.Println("res_t:", res_t)
 	assert.Equal(t, "ffffc58e4ae6b68900", res_t.([]interface{})[0])
@@ -109,17 +109,17 @@ func TestSerialize(t *testing.T) {
 }
 
 func TestVmValue_ConvertNeoVmValueHexString(t *testing.T) {
-	bs := make([]byte, 0, 64*1024)
-	for i := 0; i < 64*1024; i++ {
+	bs := make([]byte, 0, MAX_NOTIFY_LENGTH)
+	for i := 0; i < MAX_NOTIFY_LENGTH; i++ {
 		bs = append(bs, byte(1))
 	}
 	vm, err := VmValueFromBytes(bs)
 	assert.Nil(t, err)
-	_, err = vm.ConvertNeoVmValueHexString()
+	_, _, err = vm.ConvertNeoVmValueHexString()
 	assert.Nil(t, err)
 
 	vm2 := VmValue{valType: bytearrayType, byteArray: make([]byte, MAX_NOTIFY_LENGTH+1)}
-	_, err = vm2.ConvertNeoVmValueHexString()
+	_, _, err = vm2.ConvertNeoVmValueHexString()
 	assert.NotNil(t, err)
 }
 
