@@ -69,7 +69,11 @@ func CrossChainNeoVMCall(this *native.NativeService, address common.Address, met
 	if !this.ContextRef.CheckUseGas(neovm.NATIVE_INVOKE_GAS) {
 		return nil, fmt.Errorf("[CrossChainNeoVMCall], check use gaslimit insufficient！")
 	}
-	engine, err := this.ContextRef.NewExecuteEngine(dep.GetRawCode(), ctypes.InvokeNeo)
+	code, err := dep.GetNeoCode()
+	if err != nil {
+		return nil, err
+	}
+	engine, err := this.ContextRef.NewExecuteEngine(code, ctypes.InvokeNeo)
 	if err != nil {
 		return nil, err
 	}
