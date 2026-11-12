@@ -51,6 +51,7 @@ var (
 	SHA256_GAS                       uint64 = 10
 	HASH160_GAS                      uint64 = 20
 	HASH256_GAS                      uint64 = 20
+	VERIFY_GAS                       uint64 = 1
 	OPCODE_GAS                       uint64 = 1
 
 	PER_UNIT_CODE_LEN    = 1024
@@ -125,6 +126,7 @@ var (
 	SHA256_NAME               = "SHA256"
 	HASH160_NAME              = "HASH160"
 	HASH256_NAME              = "HASH256"
+	VERIFY_NAME               = "VERIFY"
 	UINT_DEPLOY_CODE_LEN_NAME = "Deploy.Code.Gas"
 	UINT_INVOKE_CODE_LEN_NAME = "Invoke.Code.Gas"
 
@@ -148,6 +150,7 @@ var (
 		SHA256_NAME,
 		HASH160_NAME,
 		HASH256_NAME,
+		VERIFY_NAME,
 		UINT_DEPLOY_CODE_LEN_NAME,
 		UINT_INVOKE_CODE_LEN_NAME,
 		config.WASM_GAS_FACTOR,
@@ -196,6 +199,7 @@ func initGAS_TABLE() *sync.Map {
 	m.Store(SHA256_NAME, SHA256_GAS)
 	m.Store(HASH160_NAME, HASH160_GAS)
 	m.Store(HASH256_NAME, HASH256_GAS)
+	m.Store(VERIFY_NAME, VERIFY_GAS)
 	m.Store(UINT_DEPLOY_CODE_LEN_NAME, UINT_DEPLOY_CODE_LEN_GAS)
 	m.Store(UINT_INVOKE_CODE_LEN_NAME, UINT_INVOKE_CODE_LEN_GAS)
 
