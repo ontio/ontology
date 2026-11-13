@@ -530,6 +530,12 @@ func (self *Executor) ExecuteOp(opcode OpCode, context *ExecutionContext) (VMSta
 		if err != nil {
 			return FAULT, err
 		}
+		// reflect.DeepEqual recurses once per nesting level, so a deeply nested value
+		// would exhaust the goroutine stack and kill the process. Fail the execution
+		// instead of returning a result the contract could act on.
+		if left.CircularRefAndDepthDetection() || right.CircularRefAndDepthDetection() {
+			return FAULT, errors.ERR_OVER_MAX_DEPTH
+		}
 		err = self.EvalStack.PushBool(left.Equals(right))
 		if err != nil {
 			return FAULT, err

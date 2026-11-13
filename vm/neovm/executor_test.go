@@ -21,6 +21,7 @@ package neovm
 import (
 	"testing"
 
+	"github.com/ontio/ontology/vm/neovm/errors"
 	"github.com/ontio/ontology/vm/neovm/types"
 )
 
@@ -57,5 +58,57 @@ func BenchmarkNative(b *testing.B) {
 		for j := 0; j < N; j++ {
 			sum += 1
 		}
+	}
+}
+
+// buildNestedStructValue builds struct -> array -> struct nesting, the shape a
+// contract can create with NEWSTRUCT/NEWARRAY/SETITEM.
+func buildNestedStructValue(depth int) types.VmValue {
+	inner := types.VmValueFromInt64(1)
+	for i := 0; i < depth; i++ {
+		array := types.NewArrayValue()
+		_ = array.Append(inner)
+		struc := types.NewStructValue()
+		_ = struc.Append(types.VmValueFromArrayVal(array))
+		inner = types.VmValueFromStructVal(struc)
+	}
+	return inner
+}
+
+func TestEqualOpcodeRejectsDeepValue(t *testing.T) {
+	deep := buildNestedStructValue(10000)
+	deepCopy := buildNestedStructValue(10000)
+	engine := NewExecutor([]byte{byte(EQUAL)}, VmFeatureFlag{})
+	if err := engine.EvalStack.Push(deep); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.EvalStack.Push(deepCopy); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.Execute(); err != errors.ERR_OVER_MAX_DEPTH {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if engine.State != FAULT {
+		t.Fatalf("unexpected state: %d", engine.State)
+	}
+
+	shallow := buildNestedStructValue(2)
+	shallowCopy := buildNestedStructValue(2)
+	engine = NewExecutor([]byte{byte(EQUAL)}, VmFeatureFlag{})
+	if err := engine.EvalStack.Push(shallow); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.EvalStack.Push(shallowCopy); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	equal, err := engine.EvalStack.PopAsBool()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !equal {
+		t.Fatal("equal values must still compare equal")
 	}
 }
