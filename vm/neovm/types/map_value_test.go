@@ -41,10 +41,13 @@ func TestMapSizeLimit(t *testing.T) {
 			t.Fatalf("map entry %d should be accepted: %v", i, err)
 		}
 	}
-	if err := m.Set(VmValueFromUint64(constants.MAX_MAP_SIZE), value); err == nil {
-		t.Fatal("map entry over 1024 should be rejected")
-	}
+	// Updating an existing key does not grow the map, so it must succeed while the
+	// map is at MAX_MAP_SIZE. Check it before the rejected insert below: once a Set
+	// fails the VM aborts the execution, so a polluted map is never reused.
 	if err := m.Set(VmValueFromUint64(0), value); err != nil {
 		t.Fatalf("existing key should still be updatable at limit: %v", err)
+	}
+	if err := m.Set(VmValueFromUint64(constants.MAX_MAP_SIZE), value); err == nil {
+		t.Fatal("map entry over 1024 should be rejected")
 	}
 }
