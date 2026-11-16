@@ -18,12 +18,15 @@
 package handshake
 
 import (
+	"crypto/rand"
+	"encoding/binary"
 	"fmt"
 	"net"
 	"time"
 
 	"github.com/blang/semver"
 	common2 "github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/core/signature"
 	"github.com/ontio/ontology/p2pserver/common"
 	"github.com/ontio/ontology/p2pserver/message/types"
 	"github.com/ontio/ontology/p2pserver/peer"
@@ -31,8 +34,16 @@ import (
 
 var HANDSHAKE_DURATION = 10 * time.Second // handshake time can not exceed this duration, or will treat as attack.
 
+const (
+	peerSignatureMinVersion   = "3.4.0"
+	peerVersionTimestampDrift = 10 * time.Second
+)
+
 func HandshakeClient(info *peer.PeerInfo, selfId *common.PeerKeyId, conn net.Conn) (*peer.PeerInfo, error) {
-	version := newVersion(info)
+	version, err := newVersion(info)
+	if err != nil {
+		return nil, err
+	}
 	if err := conn.SetDeadline(time.Now().Add(HANDSHAKE_DURATION)); err != nil {
 		return nil, err
 	}
@@ -41,7 +52,7 @@ func HandshakeClient(info *peer.PeerInfo, selfId *common.PeerKeyId, conn net.Con
 	}()
 
 	// 1. sendMsg version
-	err := sendMsg(conn, version)
+	err = sendMsg(conn, version)
 	if err != nil {
 		return nil, err
 	}
@@ -56,25 +67,34 @@ func HandshakeClient(info *peer.PeerInfo, selfId *common.PeerKeyId, conn net.Con
 		return nil, fmt.Errorf("expected version message, but got message type: %s", msg.CmdType())
 	}
 
-	// 3. update kadId
-	kid := common.PseudoPeerIdFromUint64(receivedVersion.P.Nonce)
-	if useDHT(receivedVersion.P.SoftVersion, info.SoftVersion) {
-		err = sendMsg(conn, &types.UpdatePeerKeyId{KadKeyId: selfId})
-		if err != nil {
-			return nil, err
-		}
-		// 4. read kadkeyid
-		msg, _, err = types.ReadMessage(conn)
-		if err != nil {
-			return nil, err
-		}
-		kadKeyId, ok := msg.(*types.UpdatePeerKeyId)
-		if !ok {
-			return nil, fmt.Errorf("handshake failed, expect kad id message, got %s", msg.CmdType())
-		}
-
-		kid = kadKeyId.KadKeyId.Id
+	needSignature := usePeerSignature(info.SoftVersion, receivedVersion.P.SoftVersion)
+	if needSignature && !isVersionTimestampFresh(receivedVersion.P.TimeStamp) {
+		return nil, fmt.Errorf("peer version timestamp is stale")
 	}
+	update, err := newPeerKeyUpdate(selfId, receivedVersion.P.Nonce, receivedVersion.P.TimeStamp, needSignature)
+	if err != nil {
+		return nil, err
+	}
+	// 3. update kadId
+	err = sendMsg(conn, update)
+	if err != nil {
+		return nil, err
+	}
+	// 4. read kadkeyid
+	msg, _, err = types.ReadMessage(conn)
+	if err != nil {
+		return nil, err
+	}
+	kadKeyId, ok := msg.(*types.UpdatePeerKeyId)
+	if !ok {
+		return nil, fmt.Errorf("handshake failed, expect kad id message, got %s", msg.CmdType())
+	}
+	if needSignature {
+		if err := verifyPeerKeyUpdate(kadKeyId, version.P.Nonce, version.P.TimeStamp); err != nil {
+			return nil, err
+		}
+	}
+	kid := kadKeyId.KadKeyId.Id
 
 	// 5. sendMsg ack
 	err = sendMsg(conn, &types.VerACK{})
@@ -96,7 +116,10 @@ func HandshakeClient(info *peer.PeerInfo, selfId *common.PeerKeyId, conn net.Con
 }
 
 func HandshakeServer(info *peer.PeerInfo, selfId *common.PeerKeyId, conn net.Conn) (*peer.PeerInfo, error) {
-	ver := newVersion(info)
+	ver, err := newVersion(info)
+	if err != nil {
+		return nil, err
+	}
 	if err := conn.SetDeadline(time.Now().Add(HANDSHAKE_DURATION)); err != nil {
 		return nil, err
 	}
@@ -121,22 +144,32 @@ func HandshakeServer(info *peer.PeerInfo, selfId *common.PeerKeyId, conn net.Con
 	}
 
 	// 3. read update kadkey id
-	kid := common.PseudoPeerIdFromUint64(version.P.Nonce)
-	if useDHT(version.P.SoftVersion, info.SoftVersion) {
-		msg, _, err := types.ReadMessage(conn)
-		if err != nil {
-			return nil, fmt.Errorf("[HandshakeServer] ReadMessage failed, error: %s", err)
+	msg, _, err = types.ReadMessage(conn)
+	if err != nil {
+		return nil, fmt.Errorf("[HandshakeServer] ReadMessage failed, error: %s", err)
+	}
+	kadkeyId, ok := msg.(*types.UpdatePeerKeyId)
+	if !ok {
+		return nil, fmt.Errorf("[HandshakeServer] expected update kadkeyid message")
+	}
+	needSignature := usePeerSignature(info.SoftVersion, version.P.SoftVersion)
+	if needSignature {
+		if !isVersionTimestampFresh(version.P.TimeStamp) {
+			return nil, fmt.Errorf("peer version timestamp is stale")
 		}
-		kadkeyId, ok := msg.(*types.UpdatePeerKeyId)
-		if !ok {
-			return nil, fmt.Errorf("[HandshakeServer] expected update kadkeyid message")
-		}
-		kid = kadkeyId.KadKeyId.Id
-		// 4. sendMsg update kadkey id
-		err = sendMsg(conn, &types.UpdatePeerKeyId{KadKeyId: selfId})
-		if err != nil {
+		if err := verifyPeerKeyUpdate(kadkeyId, ver.P.Nonce, ver.P.TimeStamp); err != nil {
 			return nil, err
 		}
+	}
+	kid := kadkeyId.KadKeyId.Id
+	// 4. sendMsg update kadkey id
+	update, err := newPeerKeyUpdate(selfId, version.P.Nonce, version.P.TimeStamp, needSignature)
+	if err != nil {
+		return nil, err
+	}
+	err = sendMsg(conn, update)
+	if err != nil {
+		return nil, err
 	}
 
 	// 5. read version ack
@@ -173,13 +206,17 @@ func createPeerInfo(version *types.Version, kid common.PeerId, addr string) *pee
 		version.P.SyncPort, version.P.StartHeight, version.P.SoftVersion, addr)
 }
 
-func newVersion(peerInfo *peer.PeerInfo) *types.Version {
+func newVersion(peerInfo *peer.PeerInfo) (*types.Version, error) {
+	nonce, err := randomNonce()
+	if err != nil {
+		return nil, err
+	}
 	var version types.Version
 	version.P = types.VersionPayload{
 		Version:      peerInfo.Version,
 		Services:     peerInfo.Services,
 		SyncPort:     peerInfo.Port,
-		Nonce:        peerInfo.Id.ToUint64(),
+		Nonce:        nonce,
 		IsConsensus:  false,
 		HttpInfoPort: peerInfo.HttpInfoPort,
 		StartHeight:  peerInfo.Height(),
@@ -198,28 +235,70 @@ func newVersion(peerInfo *peer.PeerInfo) *types.Version {
 		version.P.Cap[common.HTTP_INFO_FLAG] = 0x00
 	}
 
-	return &version
+	return &version, nil
 }
 
-func useDHT(client, server string) bool {
-	// we make this symmetric, because config.Version is depend on compile option, so to avoid the case:
-	// remote version is 1.9.0 and we support DHT, but the config.Version is not valid.
-	// remote will decide to not use DHT, but we will decide to use DHT, lead to handshake failure.
-	return supportDHT(client) && supportDHT(server)
+func randomNonce() (uint64, error) {
+	var nonce [8]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return 0, err
+	}
+	return binary.LittleEndian.Uint64(nonce[:]), nil
 }
 
-func supportDHT(version string) bool {
-	if version == "" {
+// TODO: remove the legacy unsigned handshake path in the next release.
+func usePeerSignature(localVersion, remoteVersion string) bool {
+	min, err := semver.ParseTolerant(peerSignatureMinVersion)
+	if err != nil {
+		panic(err)
+	}
+	local, err := semver.ParseTolerant(localVersion)
+	if err != nil || local.LT(min) {
 		return false
 	}
-	v1, err := semver.ParseTolerant(version)
-	if err != nil {
-		return false
-	}
-	min, err := semver.ParseTolerant(common.MIN_VERSION_FOR_DHT)
-	if err != nil {
-		panic(err) // enforced by testcase
-	}
+	remote, err := semver.ParseTolerant(remoteVersion)
+	return err == nil && !remote.LT(min)
+}
 
-	return v1.GTE(min)
+func newPeerKeyUpdate(selfId *common.PeerKeyId, remoteNonce uint64, remoteTimestamp int64,
+	sign bool) (*types.UpdatePeerKeyId, error) {
+	update := &types.UpdatePeerKeyId{KadKeyId: selfId}
+	if !sign {
+		return update, nil
+	}
+	data := peerSignatureData(selfId.Id, remoteNonce, remoteTimestamp)
+	sig, err := selfId.Sign(data)
+	if err != nil {
+		return nil, fmt.Errorf("sign peer handshake: %w", err)
+	}
+	update.Signature = sig
+	return update, nil
+}
+
+func verifyPeerKeyUpdate(update *types.UpdatePeerKeyId, localNonce uint64, localTimestamp int64) error {
+	if update == nil || update.KadKeyId == nil {
+		return fmt.Errorf("missing peer key id")
+	}
+	if update.Signature == nil {
+		return fmt.Errorf("missing peer identity signature")
+	}
+	data := peerSignatureData(update.KadKeyId.Id, localNonce, localTimestamp)
+	if err := signature.Verify(update.KadKeyId.PublicKey, data, update.Signature); err != nil {
+		return fmt.Errorf("verify peer identity signature: %w", err)
+	}
+	return nil
+}
+
+func peerSignatureData(peerId common.PeerId, nonce uint64, timestamp int64) []byte {
+	sink := common2.NewZeroCopySink(nil)
+	peerId.Serialization(sink)
+	sink.WriteUint64(nonce)
+	sink.WriteInt64(timestamp)
+	return sink.Bytes()
+}
+
+func isVersionTimestampFresh(timestamp int64) bool {
+	now := time.Now().UnixNano()
+	window := int64(peerVersionTimestampDrift)
+	return timestamp >= now-window && timestamp <= now+window
 }

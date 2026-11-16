@@ -19,23 +19,41 @@
 package types
 
 import (
+	"io"
+
 	common2 "github.com/ontio/ontology/common"
 	"github.com/ontio/ontology/p2pserver/common"
 )
 
 type UpdatePeerKeyId struct {
-	//TODO remove this legecy field when upgrade network layer protocal
-	KadKeyId *common.PeerKeyId
+	KadKeyId  *common.PeerKeyId
+	Signature []byte
 }
 
-//Serialize message payload
+// Serialize message payload
 func (this *UpdatePeerKeyId) Serialization(sink *common2.ZeroCopySink) {
 	this.KadKeyId.Serialization(sink)
+	if this.Signature != nil {
+		sink.WriteVarBytes(this.Signature)
+	}
 }
 
 func (this *UpdatePeerKeyId) Deserialization(source *common2.ZeroCopySource) error {
 	this.KadKeyId = &common.PeerKeyId{}
-	return this.KadKeyId.Deserialization(source)
+	if err := this.KadKeyId.Deserialization(source); err != nil {
+		return err
+	}
+	if source.Len() != 0 {
+		signature, _, irregular, eof := source.NextVarBytes()
+		if irregular {
+			return common2.ErrIrregularData
+		}
+		if eof {
+			return io.ErrUnexpectedEOF
+		}
+		this.Signature = signature
+	}
+	return nil
 }
 
 func (this *UpdatePeerKeyId) CmdType() string {

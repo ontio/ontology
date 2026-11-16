@@ -63,7 +63,7 @@ func NewPair() (client Node, server Node) {
 
 func TestHandshakeNormal(t *testing.T) {
 	client, server := NewPair()
-	versions := []string{"v1.8.0", "v1.7.0", "v1.9.0", "v1.9.0-beta", "v1.20"}
+	versions := []string{"v1.8.0", "v1.9.0", "v3.4.0", "v3.4.1", "v4.0.0"}
 
 	for i := 0; i < 100; i++ {
 		client.Info.SoftVersion = versions[rand.Intn(len(versions))]
@@ -116,19 +116,23 @@ func TestHandshakeWrongMsg(t *testing.T) {
 	assert.Contains(t, err.Error(), "expected version message")
 }
 
-func TestVersion(t *testing.T) {
-	assert.True(t, supportDHT(common.MIN_VERSION_FOR_DHT))
-	assert.True(t, supportDHT("1.9.1"))
-	assert.True(t, supportDHT("v1.10.0"))
-	assert.True(t, supportDHT("v1.10"))
-	assert.True(t, supportDHT("v2.0"))
-	assert.True(t, supportDHT("v1.9.1"))
-	assert.True(t, supportDHT("1.9.1-beta"))
-	assert.True(t, supportDHT("v1.9.1-beta"))
-	assert.True(t, supportDHT("1.9.1-beta-9"))
-	assert.True(t, supportDHT("1.9.1-beta-9-geeaeewwf"))
+func TestPeerIdentitySignature(t *testing.T) {
+	key := common.RandPeerKeyId()
+	const nonce = uint64(123456)
+	timestamp := time.Now().UnixNano()
 
-	assert.False(t, supportDHT("1.9.1-alpha"))
-	assert.False(t, supportDHT("1.8.0-beta-9-geeaeewwf"))
-	assert.False(t, supportDHT("1.8.0"))
+	update, err := newPeerKeyUpdate(key, nonce, timestamp, true)
+	assert.NoError(t, err)
+	assert.NoError(t, verifyPeerKeyUpdate(update, nonce, timestamp))
+	assert.Error(t, verifyPeerKeyUpdate(update, nonce+1, timestamp))
+	assert.Error(t, verifyPeerKeyUpdate(update, nonce, timestamp+1))
+
+	update.Signature[0] ^= 0xff
+	assert.Error(t, verifyPeerKeyUpdate(update, nonce, timestamp))
+}
+
+func TestPeerVersionTimestampFreshness(t *testing.T) {
+	assert.True(t, isVersionTimestampFresh(time.Now().UnixNano()))
+	assert.True(t, isVersionTimestampFresh(time.Now().Add(-9*time.Second).UnixNano()))
+	assert.False(t, isVersionTimestampFresh(time.Now().Add(-11*time.Second).UnixNano()))
 }

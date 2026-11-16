@@ -87,7 +87,7 @@ func NewNode(option ConnCtrlOption) *Node {
 	info := &peer.PeerInfo{
 		Id:          key.Id,
 		Port:        20338,
-		SoftVersion: common.MIN_VERSION_FOR_DHT,
+		SoftVersion: "v1.9.1-beta",
 	}
 
 	logger := common.LoggerWithContext(common.NewGlobalLoggerWrapper(), fmt.Sprintf("peer %s:, ", info.Id.ToHexString()[:6]))

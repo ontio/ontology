@@ -32,6 +32,7 @@ import (
 	"github.com/ontio/ontology-crypto/keypair"
 	"github.com/ontio/ontology/account"
 	"github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/core/signature"
 	"github.com/ontio/ontology/core/types"
 )
 
@@ -70,7 +71,8 @@ func (self *PeerId) ToHexString() string {
 type PeerKeyId struct {
 	PublicKey keypair.PublicKey
 
-	Id PeerId
+	Id      PeerId
+	account *account.Account
 }
 
 func (self PeerId) GenRandPeerId(prefix uint) PeerId {
@@ -179,7 +181,15 @@ func RandPeerKeyId() *PeerKeyId {
 	return &PeerKeyId{
 		PublicKey: acc.PublicKey,
 		Id:        kid,
+		account:   acc,
 	}
+}
+
+func (self *PeerKeyId) Sign(data []byte) ([]byte, error) {
+	if self.account == nil {
+		return nil, errors.New("peer signing key is unavailable")
+	}
+	return signature.Sign(self.account, data)
 }
 
 func validatePublicKey(pubKey keypair.PublicKey) bool {

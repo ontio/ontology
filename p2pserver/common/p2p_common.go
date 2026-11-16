@@ -28,8 +28,6 @@ const (
 	SERVICE_NODE = 2 //peer only sync with consensus peer
 )
 
-const MIN_VERSION_FOR_DHT = "1.9.1-beta"
-
 // link and concurrent const
 const (
 	PER_SEND_LEN        = 1024 * 256 //byte len per conn write
