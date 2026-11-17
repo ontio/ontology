@@ -758,7 +758,10 @@ func (this *LedgerStoreImp) executeBlock(block *types.Block) (result store.Execu
 		result.CrossStatesRoot = common.UINT256_EMPTY
 	}
 	if block.Header.Height < this.stateHashCheckHeight {
-		result.MerkleRoot = common.UINT256_EMPTY
+		// Use the block write set hash as the pre-check state fingerprint.
+		// This allows upgraded nodes to compare state before the configured
+		// state hash check height without maintaining a cumulative tree.
+		result.MerkleRoot = result.Hash
 	} else if block.Header.Height == this.stateHashCheckHeight {
 		res, e := calculateTotalStateHash(overlay)
 		if e != nil {
@@ -1025,14 +1028,19 @@ func (this *LedgerStoreImp) saveBlock(block *types.Block, ccMsg *types.CrossChai
 		return err
 	}
 
-	//empty block does not check stateMerkleRoot
+	// Empty blocks do not check stateMerkleRoot.
 	if len(block.Transactions) != 0 && result.MerkleRoot != stateMerkleRoot {
-		log.Infof("state mismatch at block height: %d, changeset: %s", block.Header.Height, result.WriteSet.DumpToDot())
-		result.WriteSet.ForEach(func(key, val []byte) {
-			log.Infof("key: %x, val: %x", key, val)
-		})
-		return fmt.Errorf("state merkle root mismatch. expected: %s, got: %s",
-			result.MerkleRoot.ToHexString(), stateMerkleRoot.ToHexString())
+		// Pre-check blocks from legacy nodes do not carry a state fingerprint.
+		if blockHeight >= this.stateHashCheckHeight || stateMerkleRoot != common.UINT256_EMPTY {
+			log.Infof("state mismatch at block height: %d, changeset: %s", block.Header.Height, result.WriteSet.DumpToDot())
+			result.WriteSet.ForEach(func(key, val []byte) {
+				log.Infof("key: %x, val: %x", key, val)
+			})
+			return fmt.Errorf("state merkle root mismatch. expected: %s, got: %s",
+				result.MerkleRoot.ToHexString(), stateMerkleRoot.ToHexString())
+		}
+
+		log.Debugf("accept legacy empty state root at block height: %d", blockHeight)
 	}
 
 	return this.submitBlock(block, ccMsg, result)

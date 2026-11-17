@@ -43,7 +43,8 @@ func TestStateMerkleRoot(t *testing.T) {
 			assert.Nil(t, err)
 			db.CommitTo()
 			root, _ := db.GetStateMerkleRoot(height)
-			assert.Equal(t, root, common.UINT256_EMPTY)
+			assert.Equal(t, root, hash)
+			assert.Equal(t, uint32(0), db.deltaMerkleTree.TreeSize())
 		}
 
 		merkleTree := merkle.NewTree(0, nil, nil)

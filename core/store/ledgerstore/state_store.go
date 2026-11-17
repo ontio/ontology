@@ -169,13 +169,13 @@ func (self *StateStore) getMerkleTree(key []byte) (uint32, []common.Uint256, err
 }
 
 func (self *StateStore) GetStateMerkleRoot(height uint32) (result common.Uint256, err error) {
-	if height < self.stateHashCheckHeight {
-		return
-	}
 	key := self.genStateMerkleRootKey(height)
 	var value []byte
 	value, err = self.store.Get(key)
 	if err != nil {
+		if err == scom.ErrNotFound && height < self.stateHashCheckHeight {
+			err = nil
+		}
 		return
 	}
 	source := common.NewZeroCopySource(value)
@@ -191,11 +191,20 @@ func (self *StateStore) GetStateMerkleRoot(height uint32) (result common.Uint256
 }
 
 func (self *StateStore) AddStateMerkleTreeRoot(blockHeight uint32, writeSetHash common.Uint256) error {
-	self.lock.Lock()
 	if blockHeight < self.stateHashCheckHeight {
-		self.lock.Unlock()
+		key := self.genStateMerkleRootKey(blockHeight)
+		value := common.NewZeroCopySink(make([]byte, 0, 2*common.UINT256_SIZE))
+		// Before the state hash check height there is no cumulative state
+		// merkle tree. Store the block write set hash in both positions so
+		// GetStateMerkleRoot can expose it without a height-dependent branch.
+		value.WriteHash(writeSetHash)
+		value.WriteHash(writeSetHash)
+		self.store.BatchPut(key, value.Bytes())
 		return nil
-	} else if blockHeight == self.stateHashCheckHeight {
+	}
+
+	self.lock.Lock()
+	if blockHeight == self.stateHashCheckHeight {
 		self.deltaMerkleTree = merkle.NewTree(0, nil, nil)
 	}
 	key := self.genStateMerkleTreeKey()
