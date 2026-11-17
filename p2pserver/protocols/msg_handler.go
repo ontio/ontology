@@ -213,8 +213,7 @@ func HeadersReqHandle(ctx *p2p.Context, headersReq *msgTypes.HeadersReq) {
 
 // blockHandle handles the block message from peer
 func (self *MsgHandler) blockHandle(ctx *p2p.Context, block *msgTypes.Block) {
-	stateHashHeight := config.GetStateHashCheckHeight(config.DefConfig.P2PNode.NetworkId)
-	if block.Blk.Header.Height >= stateHashHeight && block.MerkleRoot == common.UINT256_EMPTY {
+	if block.MerkleRoot == common.UINT256_EMPTY {
 		remotePeer := ctx.Sender()
 		remotePeer.Close()
 		return

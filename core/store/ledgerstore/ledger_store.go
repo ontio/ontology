@@ -1028,22 +1028,25 @@ func (this *LedgerStoreImp) saveBlock(block *types.Block, ccMsg *types.CrossChai
 		return err
 	}
 
-	// Empty blocks do not check stateMerkleRoot.
-	if len(block.Transactions) != 0 && result.MerkleRoot != stateMerkleRoot {
-		// Pre-check blocks from legacy nodes do not carry a state fingerprint.
-		if blockHeight >= this.stateHashCheckHeight || stateMerkleRoot != common.UINT256_EMPTY {
-			log.Infof("state mismatch at block height: %d, changeset: %s", block.Header.Height, result.WriteSet.DumpToDot())
-			result.WriteSet.ForEach(func(key, val []byte) {
-				log.Infof("key: %x, val: %x", key, val)
-			})
-			return fmt.Errorf("state merkle root mismatch. expected: %s, got: %s",
-				result.MerkleRoot.ToHexString(), stateMerkleRoot.ToHexString())
-		}
-
-		log.Debugf("accept legacy empty state root at block height: %d", blockHeight)
+	if err := verifyStateMerkleRoot(block, result, stateMerkleRoot); err != nil {
+		return err
 	}
 
 	return this.submitBlock(block, ccMsg, result)
+}
+
+func verifyStateMerkleRoot(block *types.Block, result store.ExecuteResult, stateMerkleRoot common.Uint256) error {
+	// Empty blocks do not check stateMerkleRoot.
+	if len(block.Transactions) == 0 || result.MerkleRoot == stateMerkleRoot {
+		return nil
+	}
+
+	log.Infof("state mismatch at block height: %d, changeset: %s", block.Header.Height, result.WriteSet.DumpToDot())
+	result.WriteSet.ForEach(func(key, val []byte) {
+		log.Infof("key: %x, val: %x", key, val)
+	})
+	return fmt.Errorf("state merkle root mismatch. expected: %s, got: %s",
+		result.MerkleRoot.ToHexString(), stateMerkleRoot.ToHexString())
 }
 
 func (this *LedgerStoreImp) handleTransaction(overlay *overlaydb.OverlayDB, cache *storage.CacheDB, gasTable map[string]uint64,
