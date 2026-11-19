@@ -38,7 +38,7 @@ import (
 const (
 	MAX_EXECUTE_ENGINE = 128
 	MAX_NOTIFICATIONS  = 1024
-	MAX_NOTIFY_BYTES   = 16 * 1024
+	MAX_NOTIFY_BYTES   = 32 * 1024
 )
 
 // SmartContract describe smart contract execute engine

@@ -47,7 +47,7 @@ const (
 
 const (
 	MAX_COUNT         = 1024
-	MAX_NOTIFY_LENGTH = 2 * 1024 //2Kb
+	MAX_NOTIFY_LENGTH = 32 * 1024
 )
 
 type VmValue struct {
