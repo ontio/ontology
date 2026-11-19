@@ -29,6 +29,8 @@ package wasmvm
 import "C"
 
 import (
+	"bytes"
+	"fmt"
 	"math"
 	"unsafe"
 
@@ -37,6 +39,7 @@ import (
 	states2 "github.com/ontio/ontology/core/states"
 	"github.com/ontio/ontology/errors"
 	"github.com/ontio/ontology/smartcontract/states"
+	"github.com/ontio/wagon/wasm"
 )
 
 const (
@@ -48,9 +51,29 @@ const (
 	wasmjit_gas_mod             uint64 = 200
 )
 
+// The native validator aborts the process for modules that violate the
+// contract validation rules. Enforce those rules before crossing the cgo
+// boundary.
+func precheckWasm(wasmCode []byte) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("wasm precheck failed: %v", r)
+		}
+	}()
+
+	module, err := wasm.ReadModule(bytes.NewReader(wasmCode), resolveWasmImport)
+	if err != nil {
+		return err
+	}
+	return checkOntoWasm(module)
+}
+
 func WasmjitValidate(wasmCode []byte) error {
 	if len(wasmCode) == 0 {
 		return errors.NewErr("empty wasm code")
+	}
+	if err := precheckWasm(wasmCode); err != nil {
+		return errors.NewErr(err.Error())
 	}
 	codeSlice := C.wasmjit_slice_t{data: (*C.uint8_t)((unsafe.Pointer)(&wasmCode[0])), len: C.uint32_t(len(wasmCode))}
 	result := C.wasmjit_validate(codeSlice)

@@ -41,11 +41,7 @@ func ReadWasmMemory(proc *exec.Process, ptr uint32, len uint32) ([]byte, error) 
 	return keybytes, nil
 }
 
-func checkOntoWasm(m *wasm.Module) error {
-	if m.Start != nil {
-		return errors.New("[Validate] start section is not allowed.")
-	}
-
+func checkWasmExports(m *wasm.Module) error {
 	if m.Export == nil {
 		return errors.New("[Validate] No export in wasm!")
 	}
@@ -62,6 +58,19 @@ func checkOntoWasm(m *wasm.Module) error {
 	if entry.Kind != wasm.ExternalFunction {
 		return errors.New("[Validate] Can only export invoke function entry.")
 	}
+
+	return nil
+}
+
+func checkOntoWasm(m *wasm.Module) error {
+	if m.Start != nil {
+		return errors.New("[Validate] start section is not allowed.")
+	}
+
+	if err := checkWasmExports(m); err != nil {
+		return err
+	}
+	entry := m.Export.Entries["invoke"]
 
 	//get entry index
 	index := int64(entry.Index)
@@ -86,6 +95,14 @@ func checkOntoWasm(m *wasm.Module) error {
 	return nil
 }
 
+func resolveWasmImport(name string) (*wasm.Module, error) {
+	switch name {
+	case "env":
+		return NewHostModule(), nil
+	}
+	return nil, fmt.Errorf("module %q unknown", name)
+}
+
 func ReadWasmModule(code []byte, verify config.VerifyMethod) (result *exec.CompiledModule, err error) {
 	// The wagon parser and validator can panic on malformed modules (for
 	// example a function section without a code section, an out-of-range
@@ -99,13 +116,7 @@ func ReadWasmModule(code []byte, verify config.VerifyMethod) (result *exec.Compi
 		}
 	}()
 
-	m, err := wasm.ReadModule(bytes.NewReader(code), func(name string) (*wasm.Module, error) {
-		switch name {
-		case "env":
-			return NewHostModule(), nil
-		}
-		return nil, fmt.Errorf("module %q unknown", name)
-	})
+	m, err := wasm.ReadModule(bytes.NewReader(code), resolveWasmImport)
 	if err != nil {
 		return nil, err
 	}
