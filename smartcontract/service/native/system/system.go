@@ -80,7 +80,7 @@ func EVMInvoke(native *native.NativeService) ([]byte, error) {
 		Origin:   common2.Address(native.Tx.Payer),
 		GasPrice: evmGasPrice,
 	}
-	statedb := storage.NewStateDB(native.CacheDB, common2.Hash(native.Tx.Hash()), common2.Hash(native.BlockHash), ong.OngBalanceHandle{})
+	statedb := storage.NewStateDBAtHeight(native.CacheDB, common2.Hash(native.Tx.Hash()), common2.Hash(native.BlockHash), ong.OngBalanceHandle{}, native.Height)
 	config := params.GetChainConfig(config2.DefConfig.P2PNode.EVMChainId)
 	vmenv := evm.NewEVM(blockContext, txctx, statedb, config, evm.Config{})
 

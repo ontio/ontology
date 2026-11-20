@@ -248,7 +248,6 @@ func (self *StateStore) HandleInvokeTransaction(store store.LedgerStore, overlay
 		overlay.SetError(fmt.Errorf("[HandleInvokeTransaction] %s", err))
 		return nil, nil
 	}
-
 	costGasLimit = availableGasLimit - sc.Gas
 	if costGasLimit < neovm.MIN_TRANSACTION_GAS {
 		costGasLimit = neovm.MIN_TRANSACTION_GAS
@@ -468,7 +467,7 @@ func (self *StateStore) HandleEIP155Transaction(store store.LedgerStore, cache *
 	tx *types2.Transaction, ctx Eip155Context, notify *event.ExecuteNotify, checkNonce bool) (*types3.ExecutionResult, *types.Receipt, error) {
 	usedGas := uint64(0)
 	config := params.GetChainConfig(sysconfig.DefConfig.P2PNode.EVMChainId)
-	statedb := storage.NewStateDB(cache, tx.Hash(), common2.Hash(ctx.BlockHash), ong.OngBalanceHandle{})
+	statedb := storage.NewStateDBAtHeight(cache, tx.Hash(), common2.Hash(ctx.BlockHash), ong.OngBalanceHandle{}, ctx.Height)
 	result, receipt, err := evm2.ApplyTransaction(config, store, statedb, ctx.Height, ctx.Timestamp, tx, &usedGas,
 		utils.GovernanceContractAddress, evm.Config{}, checkNonce)
 

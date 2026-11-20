@@ -24,6 +24,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
+	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/core/store/leveldbstore"
 	"github.com/ontio/ontology/core/store/overlaydb"
 	"github.com/ontio/ontology/smartcontract/service/native/ong"
@@ -96,6 +97,12 @@ func TestEIP2200(t *testing.T) {
 }
 
 func TestEIP2200RefundAcrossStateDBs(t *testing.T) {
+	oldNetwork := config.DefConfig.P2PNode.NetworkId
+	config.DefConfig.P2PNode.NetworkId = config.NETWORK_ID_MAIN_NET
+	t.Cleanup(func() {
+		config.DefConfig.P2PNode.NetworkId = oldNetwork
+	})
+
 	address := common.BytesToAddress([]byte("contract"))
 	key := common.Hash{}
 
@@ -111,7 +118,7 @@ func TestEIP2200RefundAcrossStateDBs(t *testing.T) {
 	}
 	chainConfig := &params.ChainConfig{big.NewInt(1337), big.NewInt(0), nil, big.NewInt(0), big.NewInt(0), big.NewInt(0), big.NewInt(0), big.NewInt(0), big.NewInt(0), big.NewInt(0), big.NewInt(0)}
 	call := func(code []byte) (*storage.StateDB, error) {
-		statedb := storage.NewStateDB(db, common.Hash{}, common.Hash{}, ong.OngBalanceHandle{})
+		statedb := storage.NewStateDBAtHeight(db, common.Hash{}, common.Hash{}, ong.OngBalanceHandle{}, config.GetExecutionAuditFixHeight())
 		statedb.SetCode(address, code)
 		vmenv := evm.NewEVM(vmctx, evm.TxContext{}, statedb, chainConfig, evm.Config{ExtraEips: []int{2200}})
 		_, _, err := vmenv.Call(evm.AccountRef(common.Address{}), address, nil, math.MaxUint64, new(big.Int))

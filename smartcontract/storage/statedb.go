@@ -26,6 +26,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	comm "github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/config"
 	common2 "github.com/ontio/ontology/core/store/common"
 	"github.com/ontio/ontology/core/store/overlaydb"
 	"github.com/ontio/ontology/core/types"
@@ -53,10 +54,21 @@ type StateDB struct {
 	refund           uint64
 	snapshots        []*snapshot
 	OngBalanceHandle OngBalanceHandle
+	useCachedOrigin  bool
 	originals        map[stateKey]common.Hash
 }
 
 func NewStateDB(cacheDB *CacheDB, thash, bhash common.Hash, balanceHandle OngBalanceHandle) *StateDB {
+	return newStateDB(cacheDB, thash, bhash, balanceHandle, false)
+}
+
+// NewStateDBAtHeight selects the committed-state behavior at the execution
+// audit fork so historical blocks retain their original consensus semantics.
+func NewStateDBAtHeight(cacheDB *CacheDB, thash, bhash common.Hash, balanceHandle OngBalanceHandle, height uint32) *StateDB {
+	return newStateDB(cacheDB, thash, bhash, balanceHandle, height >= config.GetExecutionAuditFixHeight())
+}
+
+func newStateDB(cacheDB *CacheDB, thash, bhash common.Hash, balanceHandle OngBalanceHandle, useCachedOrigin bool) *StateDB {
 	return &StateDB{
 		cacheDB:          cacheDB,
 		transientStorage: newTransientStorage(),
@@ -67,6 +79,7 @@ func NewStateDB(cacheDB *CacheDB, thash, bhash common.Hash, balanceHandle OngBal
 		refund:           0,
 		snapshots:        nil,
 		OngBalanceHandle: balanceHandle,
+		useCachedOrigin:  useCachedOrigin,
 		originals:        make(map[stateKey]common.Hash),
 	}
 }
@@ -161,29 +174,36 @@ func (self *StateDB) SetState(contract common.Address, key, value common.Hash) {
 }
 
 func (self *StateDB) GetCommittedState(addr common.Address, key common.Hash) common.Hash {
-	// NOTE: SSTORE gas calculation calls GetCommittedState before opSstore
-	// writes state. Cache the first value for each slot so later accesses in
-	// this invocation don't observe state written by this invocation. Any new
-	// path that writes state before this call must preserve that invariant.
-	sk := stateKey{address: addr, key: key}
-	if original, ok := self.originals[sk]; ok {
+	if self.useCachedOrigin {
+		sk := stateKey{address: addr, key: key}
+		if original, ok := self.originals[sk]; ok {
+			return original
+		}
+
+		k := self.cacheDB.GenAccountStateKey(comm.Address(addr), key[:])
+		val, unknown := self.cacheDB.memdb.Get(k)
+		if unknown {
+			var err error
+			val, err = self.cacheDB.backend.Get(k)
+			if err != nil {
+				self.cacheDB.SetDbErr(err)
+				return common.Hash{}
+			}
+		}
+
+		original := common.BytesToHash(val)
+		self.originals[sk] = original
 		return original
 	}
 
 	k := self.cacheDB.GenAccountStateKey(comm.Address(addr), key[:])
-	val, unknown := self.cacheDB.memdb.Get(k)
-	if unknown {
-		var err error
-		val, err = self.cacheDB.backend.Get(k)
-		if err != nil {
-			self.cacheDB.SetDbErr(err)
-			return common.Hash{}
-		}
+	val, err := self.cacheDB.backend.Get(k)
+	if err != nil {
+		self.cacheDB.SetDbErr(err)
+		return common.Hash{}
 	}
 
-	original := common.BytesToHash(val)
-	self.originals[sk] = original
-	return original
+	return common.BytesToHash(val)
 }
 
 type EthAccount struct {

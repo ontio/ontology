@@ -9,6 +9,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	comm "github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/core/store/leveldbstore"
 	"github.com/ontio/ontology/core/store/overlaydb"
 	"github.com/stretchr/testify/require"
@@ -94,4 +95,64 @@ func TestEtherAccount(t *testing.T) {
 
 	sd.SetNonce(anotherAddr, 1)
 	a.Equal(sd.GetNonce(anotherAddr), uint64(1), "fail")
+}
+
+func TestLegacyStateDBKeepsBackendCommittedState(t *testing.T) {
+	db := NewCacheDB(overlaydb.NewOverlayDB(leveldbstore.NewMemLevelDBStore()))
+	address := common.BytesToAddress([]byte("contract"))
+	key := common.Hash{}
+	original := common.BytesToHash([]byte{1})
+	current := common.Hash{}
+
+	first := NewStateDB(db, common.Hash{}, common.Hash{}, dummy{})
+	first.SetState(address, key, original)
+	_ = first.Commit()
+
+	first = NewStateDB(db, common.Hash{}, common.Hash{}, dummy{})
+	first.SetState(address, key, current)
+
+	second := NewStateDB(db, common.Hash{}, common.Hash{}, dummy{})
+	require.Equal(t, current, second.GetState(address, key))
+	require.Equal(t, original, second.GetCommittedState(address, key))
+}
+
+func TestStateDBUsesCachedOriginalOnlyAfterAuditFix(t *testing.T) {
+	oldNetwork := config.DefConfig.P2PNode.NetworkId
+	config.DefConfig.P2PNode.NetworkId = config.NETWORK_ID_MAIN_NET
+	t.Cleanup(func() {
+		config.DefConfig.P2PNode.NetworkId = oldNetwork
+	})
+
+	address := common.BytesToAddress([]byte("contract"))
+	key := common.Hash{}
+	original := common.BytesToHash([]byte{1})
+	current := common.Hash{}
+	auditHeight := config.GetExecutionAuditFixHeight()
+
+	setup := func() *CacheDB {
+		db := NewCacheDB(overlaydb.NewOverlayDB(leveldbstore.NewMemLevelDBStore()))
+		initial := NewStateDB(db, common.Hash{}, common.Hash{}, dummy{})
+		initial.SetState(address, key, original)
+		_ = initial.Commit()
+
+		writer := NewStateDB(db, common.Hash{}, common.Hash{}, dummy{})
+		writer.SetState(address, key, current)
+		return db
+	}
+
+	db := setup()
+	second := NewStateDBAtHeight(db, common.Hash{}, common.Hash{}, dummy{}, auditHeight-1)
+	require.Equal(t, current, second.GetState(address, key))
+	require.Equal(t, original, second.GetCommittedState(address, key))
+
+	db = setup()
+	second = NewStateDBAtHeight(db, common.Hash{}, common.Hash{}, dummy{}, auditHeight)
+	require.Equal(t, current, second.GetState(address, key))
+	require.Equal(t, current, second.GetCommittedState(address, key))
+
+	db = setup()
+	first := NewStateDBAtHeight(db, common.Hash{}, common.Hash{}, dummy{}, auditHeight)
+	require.Equal(t, current, first.GetCommittedState(address, key))
+	second = NewStateDBAtHeight(db, common.Hash{}, common.Hash{}, dummy{}, auditHeight)
+	require.Equal(t, current, second.GetCommittedState(address, key))
 }

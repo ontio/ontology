@@ -1456,7 +1456,7 @@ func (this *LedgerStoreImp) executeEip155Tx(msg *types.EvmMessage, conf evm2.Con
 	txContext := evm.NewEVMTxContext(msg)
 	blockContext := evm.NewEVMBlockContext(height, blockTime, this)
 	cache := this.GetCacheDB()
-	statedb := storage.NewStateDB(cache, common2.Hash{}, common2.Hash(ctx.BlockHash), ong.OngBalanceHandle{})
+	statedb := storage.NewStateDBAtHeight(cache, common2.Hash{}, common2.Hash(ctx.BlockHash), ong.OngBalanceHandle{}, ctx.Height)
 	if stateOveride != nil {
 		if err := stateOveride(statedb); err != nil {
 			return nil, err
