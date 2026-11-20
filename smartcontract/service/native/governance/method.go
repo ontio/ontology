@@ -66,7 +66,7 @@ func registerCandidate(native *native.NativeService, flag string) error {
 	}
 
 	//check peerPubkey
-	if err := validatePeerPubKeyFormat(params.PeerPubkey); err != nil {
+	if err := validatePeerPubKeyFormat(params.PeerPubkey, native.Height <= 21044350); err != nil {
 		return fmt.Errorf("invalid peer pubkey")
 	}
 

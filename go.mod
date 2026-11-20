@@ -119,6 +119,7 @@ require (
 )
 
 replace (
+	github.com/ontio/ontology-crypto => github.com/robinsdan/ocpt v0.0.0-20261120083450-d3a5efa389c9
 	golang.org/x/crypto => github.com/golang/crypto v0.0.0-20210921155107-089bfa567519
 	golang.org/x/net => github.com/golang/net v0.0.0-20210924151903-3ad01bbaa167
 	golang.org/x/sys => github.com/golang/sys v0.0.0-20210927052749-1cf2251ac284

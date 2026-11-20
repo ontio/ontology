@@ -23,11 +23,11 @@ import (
 	"encoding/hex"
 	"fmt"
 
+	"github.com/ontio/ontology-crypto/keypair"
 	"github.com/ontio/ontology-crypto/vrf"
 	"github.com/ontio/ontology/common"
 	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/common/serialization"
-	vbftconfig "github.com/ontio/ontology/consensus/vbft/config"
 	cstates "github.com/ontio/ontology/core/states"
 	"github.com/ontio/ontology/smartcontract/service/native"
 	"github.com/ontio/ontology/smartcontract/service/native/auth"
@@ -262,7 +262,7 @@ func putGlobalParam(native *native.NativeService, contract common.Address, globa
 	return nil
 }
 
-//get extends global params, for avoiding change default global param struct in store, add GlobalParam2 as extends struct
+// get extends global params, for avoiding change default global param struct in store, add GlobalParam2 as extends struct
 func getGlobalParam2(native *native.NativeService, contract common.Address) (*GlobalParam2, error) {
 	//get globalParam
 	globalParam, err := getGlobalParam(native, contract)
@@ -299,8 +299,23 @@ func putGlobalParam2(native *native.NativeService, contract common.Address, glob
 	return nil
 }
 
-func validatePeerPubKeyFormat(pubkey string) error {
-	pk, err := vbftconfig.Pubkey(pubkey)
+func pubKeyFromHex(hexKey string, allowTailing bool) (keypair.PublicKey, error) {
+	pubKey, err := hex.DecodeString(hexKey)
+	if err != nil {
+		return nil, err
+	}
+	pk, tailing, err := keypair.DeserializePublicKeyChecked(pubKey)
+	if err != nil {
+		return nil, fmt.Errorf("deserialize failed: %s", err)
+	}
+	if tailing && !allowTailing {
+		return nil, fmt.Errorf("deserialize failed: public key contains tailing bytes")
+	}
+	return pk, err
+}
+
+func validatePeerPubKeyFormat(pubkey string, allowTailing bool) error {
+	pk, err := pubKeyFromHex(pubkey, allowTailing)
 	if err != nil {
 		return fmt.Errorf("failed to parse pubkey, %s", err)
 	}
@@ -364,7 +379,7 @@ func CheckVBFTConfig(configuration *config.VBFTConfig) error {
 			return fmt.Errorf("initConfig, peer index in config must > 0")
 		}
 		//check peerPubkey
-		if err := validatePeerPubKeyFormat(peer.PeerPubkey); err != nil {
+		if err := validatePeerPubKeyFormat(peer.PeerPubkey, false); err != nil {
 			return fmt.Errorf("invalid peer pubkey, %s", err)
 		}
 		_, err := common.AddressFromBase58(peer.Address)
