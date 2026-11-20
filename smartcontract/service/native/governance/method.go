@@ -348,17 +348,10 @@ func normalQuit(native *native.NativeService, contract common.Address, peerPoolI
 	flag := false
 
 	//draw back authorize pos
-	iter := native.CacheDB.NewIterator(utils.ConcatKey(contract, AUTHORIZE_INFO_POOL, peerPubkeyPrefix))
+	iter := newAuthorizeInfoIterator(native, contract, peerPubkeyPrefix)
 	defer iter.Release()
 	for has := iter.First(); has; has = iter.Next() {
-		authorizeInfoStore, err := cstates.GetValueFromRawStorageItem(iter.Value())
-		if err != nil {
-			return fmt.Errorf("authorizeInfoStore is not available!:%v", err)
-		}
-		var authorizeInfo AuthorizeInfo
-		if err := authorizeInfo.Deserialization(common.NewZeroCopySource(authorizeInfoStore)); err != nil {
-			return fmt.Errorf("deserialize, deserialize authorizeInfo error: %v", err)
-		}
+		authorizeInfo := iter.Value()
 		authorizeInfo.WithdrawUnfreezePos = authorizeInfo.ConsensusPos + authorizeInfo.CandidatePos + authorizeInfo.NewPos +
 			authorizeInfo.WithdrawConsensusPos + authorizeInfo.WithdrawCandidatePos + authorizeInfo.WithdrawUnfreezePos
 		authorizeInfo.ConsensusPos = 0
@@ -370,7 +363,7 @@ func normalQuit(native *native.NativeService, contract common.Address, peerPoolI
 			flag = true
 			authorizeInfo.WithdrawUnfreezePos = authorizeInfo.WithdrawUnfreezePos + peerPoolItem.InitPos
 		}
-		err = putAuthorizeInfo(native, contract, &authorizeInfo)
+		err = putAuthorizeInfo(native, contract, authorizeInfo)
 		if err != nil {
 			return fmt.Errorf("putAuthorizeInfo, put authorizeInfo error: %v", err)
 		}
@@ -419,17 +412,10 @@ func blackQuit(native *native.NativeService, contract common.Address, peerPoolIt
 		return fmt.Errorf("hex.DecodeString, peerPubkey format error: %v", err)
 	}
 	//draw back authorize pos
-	iter := native.CacheDB.NewIterator(utils.ConcatKey(contract, AUTHORIZE_INFO_POOL, peerPubkeyPrefix))
+	iter := newAuthorizeInfoIterator(native, contract, peerPubkeyPrefix)
 	defer iter.Release()
 	for has := iter.First(); has; has = iter.Next() {
-		authorizeInfoStore, err := cstates.GetValueFromRawStorageItem(iter.Value())
-		if err != nil {
-			return fmt.Errorf("authorizeInfoStore is not available!:%v", err)
-		}
-		var authorizeInfo AuthorizeInfo
-		if err := authorizeInfo.Deserialization(common.NewZeroCopySource(authorizeInfoStore)); err != nil {
-			return fmt.Errorf("deserialize, deserialize authorizeInfo error: %v", err)
-		}
+		authorizeInfo := iter.Value()
 		total := authorizeInfo.ConsensusPos + authorizeInfo.CandidatePos + authorizeInfo.NewPos + authorizeInfo.WithdrawConsensusPos +
 			authorizeInfo.WithdrawCandidatePos
 		penalty := (uint64(globalParam.Penalty)*total + 99) / 100
@@ -440,7 +426,7 @@ func blackQuit(native *native.NativeService, contract common.Address, peerPoolIt
 		authorizeInfo.WithdrawConsensusPos = 0
 		authorizeInfo.WithdrawCandidatePos = 0
 		address := authorizeInfo.Address
-		err = putAuthorizeInfo(native, contract, &authorizeInfo)
+		err = putAuthorizeInfo(native, contract, authorizeInfo)
 		if err != nil {
 			return fmt.Errorf("putAuthorizeInfo, put authorizeInfo error: %v", err)
 		}
@@ -471,17 +457,10 @@ func consensusToConsensus(native *native.NativeService, contract common.Address,
 	}
 
 	//update authorizeInfoPool
-	iter := native.CacheDB.NewIterator(utils.ConcatKey(contract, AUTHORIZE_INFO_POOL, peerPubkeyPrefix))
+	iter := newAuthorizeInfoIterator(native, contract, peerPubkeyPrefix)
 	defer iter.Release()
 	for has := iter.First(); has; has = iter.Next() {
-		authorizeInfoStore, err := cstates.GetValueFromRawStorageItem(iter.Value())
-		if err != nil {
-			return fmt.Errorf("authorizeInfoStore is not available!:%v", err)
-		}
-		var authorizeInfo AuthorizeInfo
-		if err := authorizeInfo.Deserialization(common.NewZeroCopySource(authorizeInfoStore)); err != nil {
-			return fmt.Errorf("deserialize, deserialize authorizeInfo error: %v", err)
-		}
+		authorizeInfo := iter.Value()
 		if authorizeInfo.CandidatePos != 0 {
 			return fmt.Errorf("commitPos, candidatePos should be 0")
 		}
@@ -496,7 +475,7 @@ func consensusToConsensus(native *native.NativeService, contract common.Address,
 		authorizeInfo.WithdrawUnfreezePos = authorizeInfo.WithdrawUnfreezePos + withdrawFCandidatePos
 		authorizeInfo.WithdrawConsensusPos = 0
 
-		err = putAuthorizeInfo(native, contract, &authorizeInfo)
+		err = putAuthorizeInfo(native, contract, authorizeInfo)
 		if err != nil {
 			return fmt.Errorf("putAuthorizeInfo, put authorizeInfo error: %v", err)
 		}
@@ -514,17 +493,10 @@ func unConsensusToConsensus(native *native.NativeService, contract common.Addres
 	}
 
 	//update authorizeInfoPool
-	iter := native.CacheDB.NewIterator(utils.ConcatKey(contract, AUTHORIZE_INFO_POOL, peerPubkeyPrefix))
+	iter := newAuthorizeInfoIterator(native, contract, peerPubkeyPrefix)
 	defer iter.Release()
 	for has := iter.First(); has; has = iter.Next() {
-		authorizeInfoStore, err := cstates.GetValueFromRawStorageItem(iter.Value())
-		if err != nil {
-			return fmt.Errorf("authorizeInfoStore is not available!:%v", err)
-		}
-		var authorizeInfo AuthorizeInfo
-		if err := authorizeInfo.Deserialization(common.NewZeroCopySource(authorizeInfoStore)); err != nil {
-			return fmt.Errorf("deserialize, deserialize authorizeInfo error: %v", err)
-		}
+		authorizeInfo := iter.Value()
 		if authorizeInfo.ConsensusPos != 0 {
 			return fmt.Errorf("commitPos, consensusPos should be 0")
 		}
@@ -539,7 +511,7 @@ func unConsensusToConsensus(native *native.NativeService, contract common.Addres
 		authorizeInfo.WithdrawUnfreezePos = authorizeInfo.WithdrawUnfreezePos + withdrawCandidatePos
 		authorizeInfo.WithdrawConsensusPos = 0
 
-		err = putAuthorizeInfo(native, contract, &authorizeInfo)
+		err = putAuthorizeInfo(native, contract, authorizeInfo)
 		if err != nil {
 			return fmt.Errorf("putAuthorizeInfo, put authorizeInfo error: %v", err)
 		}
@@ -557,17 +529,10 @@ func consensusToUnConsensus(native *native.NativeService, contract common.Addres
 	}
 
 	//update authorizeInfoPool
-	iter := native.CacheDB.NewIterator(utils.ConcatKey(contract, AUTHORIZE_INFO_POOL, peerPubkeyPrefix))
+	iter := newAuthorizeInfoIterator(native, contract, peerPubkeyPrefix)
 	defer iter.Release()
 	for has := iter.First(); has; has = iter.Next() {
-		authorizeInfoStore, err := cstates.GetValueFromRawStorageItem(iter.Value())
-		if err != nil {
-			return fmt.Errorf("authorizeInfoStore is not available!:%v", err)
-		}
-		var authorizeInfo AuthorizeInfo
-		if err := authorizeInfo.Deserialization(common.NewZeroCopySource(authorizeInfoStore)); err != nil {
-			return fmt.Errorf("deserialize, deserialize authorizeInfo error: %v", err)
-		}
+		authorizeInfo := iter.Value()
 		if authorizeInfo.CandidatePos != 0 {
 			return fmt.Errorf("commitPos, candidatePos should be 0")
 		}
@@ -582,7 +547,7 @@ func consensusToUnConsensus(native *native.NativeService, contract common.Addres
 		authorizeInfo.WithdrawUnfreezePos = authorizeInfo.WithdrawUnfreezePos + withdrawCandidatePos
 		authorizeInfo.WithdrawConsensusPos = 0
 
-		err = putAuthorizeInfo(native, contract, &authorizeInfo)
+		err = putAuthorizeInfo(native, contract, authorizeInfo)
 		if err != nil {
 			return fmt.Errorf("putAuthorizeInfo, put authorizeInfo error: %v", err)
 		}
@@ -600,17 +565,10 @@ func unConsensusToUnConsensus(native *native.NativeService, contract common.Addr
 	}
 
 	//update authorizeInfoPool
-	iter := native.CacheDB.NewIterator(utils.ConcatKey(contract, AUTHORIZE_INFO_POOL, peerPubkeyPrefix))
+	iter := newAuthorizeInfoIterator(native, contract, peerPubkeyPrefix)
 	defer iter.Release()
 	for has := iter.First(); has; has = iter.Next() {
-		authorizeInfoStore, err := cstates.GetValueFromRawStorageItem(iter.Value())
-		if err != nil {
-			return fmt.Errorf("authorizeInfoStore is not available!:%v", err)
-		}
-		var authorizeInfo AuthorizeInfo
-		if err := authorizeInfo.Deserialization(common.NewZeroCopySource(authorizeInfoStore)); err != nil {
-			return fmt.Errorf("deserialize, deserialize authorizeInfo error: %v", err)
-		}
+		authorizeInfo := iter.Value()
 		if authorizeInfo.ConsensusPos != 0 {
 			return fmt.Errorf("commitPos, consensusPos should be 0")
 		}
@@ -626,7 +584,7 @@ func unConsensusToUnConsensus(native *native.NativeService, contract common.Addr
 		authorizeInfo.WithdrawUnfreezePos = authorizeInfo.WithdrawUnfreezePos + withdrawCandidatePos
 		authorizeInfo.WithdrawConsensusPos = 0
 
-		err = putAuthorizeInfo(native, contract, &authorizeInfo)
+		err = putAuthorizeInfo(native, contract, authorizeInfo)
 		if err != nil {
 			return fmt.Errorf("putAuthorizeInfo, put authorizeInfo error: %v", err)
 		}
@@ -1438,20 +1396,11 @@ func splitNodeFee(native *native.NativeService, contract common.Address, peerPub
 		amount = nodeAmount * (100 - peerCost) / 100
 	}
 	var sumAmount uint64 = 0
-	iter := native.CacheDB.NewIterator(utils.ConcatKey(contract, AUTHORIZE_INFO_POOL, peerPubkeyPrefix))
+	iter := newAuthorizeInfoIterator(native, contract, peerPubkeyPrefix)
 	defer iter.Release()
 	for has := iter.First(); has; has = iter.Next() {
-		authorizeInfoStore, err := cstates.GetValueFromRawStorageItem(iter.Value())
-		if err != nil {
-			return fmt.Errorf("authorizeInfoStore is not available!:%v", err)
-		}
-		var authorizeInfo AuthorizeInfo
-		if err := authorizeInfo.Deserialization(common.NewZeroCopySource(authorizeInfoStore)); err != nil {
-			return fmt.Errorf("deserialize, deserialize authorizeInfo error: %v", err)
-		}
-
 		//fee split
-		splitAmount, err := executeAddressSplit(native, contract, &authorizeInfo, preIfConsensus, ifConsensus, totalPos, amount, peerAddress, peerPubkey)
+		splitAmount, err := executeAddressSplit(native, contract, iter.Value(), preIfConsensus, ifConsensus, totalPos, amount, peerAddress, peerPubkey)
 		if err != nil {
 			return fmt.Errorf("excuteAddressSplit, excuteAddressSplit error: %v", err)
 		}
@@ -1461,6 +1410,9 @@ func splitNodeFee(native *native.NativeService, contract common.Address, peerPub
 		return err
 	}
 	//split fee to peer
+	if nodeAmount < sumAmount {
+		panic(fmt.Errorf("node amount less than sum amount: %d < %d", nodeAmount, sumAmount))
+	}
 	remainAmount := nodeAmount - sumAmount
 	err = executePeerSplit(native, contract, peerAddress, remainAmount)
 	if err != nil {

@@ -16,9 +16,9 @@
  * along with The ontology.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-//Governance contract:
-//Users can apply for a candidate node to join consensus selection, deposit ONT to authorize for candidate nodes, quit selection and unAuthorize for candidate nodes through this contract.
-//ONT deposited in the contract can get ONG bonus which come from transaction fee of the network.
+// Governance contract:
+// Users can apply for a candidate node to join consensus selection, deposit ONT to authorize for candidate nodes, quit selection and unAuthorize for candidate nodes through this contract.
+// ONT deposited in the contract can get ONG bonus which come from transaction fee of the network.
 package governance
 
 import (
@@ -125,12 +125,12 @@ var Xi = []uint32{
 	9300000, 9400000, 9500000, 9600000, 9700000, 9800000, 9900000, 10000000,
 }
 
-//Init governance contract address
+// Init governance contract address
 func InitGovernance() {
 	native.Contracts[utils.GovernanceContractAddress] = RegisterGovernanceContract
 }
 
-//Register methods of governance contract
+// Register methods of governance contract
 func RegisterGovernanceContract(native *native.NativeService) {
 	native.Register(REGISTER_CANDIDATE, RegisterCandidate)
 	native.Register(REGISTER_CANDIDATE_TRANSFER_FROM, RegisterCandidateTransferFrom)
@@ -171,7 +171,7 @@ func RegisterGovernanceContract(native *native.NativeService) {
 	native.Register(GET_ADDRESS_FEE, GetAddressFee)
 }
 
-//Init governance contract, include vbft config, global param and ontid admin.
+// Init governance contract, include vbft config, global param and ontid admin.
 func InitConfig(native *native.NativeService) ([]byte, error) {
 	configuration := new(config.VBFTConfig)
 	buf, err := utils.DecodeVarBytes(common.NewZeroCopySource(native.Input))
@@ -318,10 +318,10 @@ func InitConfig(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Register a candidate node, used by users.
-//Users can register a candidate node with a authorized ontid.
-//Candidate node can be authorized and become consensus node according to their pos.
-//Candidate node can get ong bonus according to their pos.
+// Register a candidate node, used by users.
+// Users can register a candidate node with a authorized ontid.
+// Candidate node can be authorized and become consensus node according to their pos.
+// Candidate node can get ong bonus according to their pos.
 func RegisterCandidate(native *native.NativeService) ([]byte, error) {
 	err := registerCandidate(native, "transfer")
 	if err != nil {
@@ -330,10 +330,10 @@ func RegisterCandidate(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Register a candidate node, used by contracts.
-//Contracts can register a candidate node with a authorized ontid after approving ont to governance contract before invoke this function.
-//Candidate node can be authorized and become consensus node according to their pos.
-//Candidate node can get ong bonus according to their pos.
+// Register a candidate node, used by contracts.
+// Contracts can register a candidate node with a authorized ontid after approving ont to governance contract before invoke this function.
+// Candidate node can be authorized and become consensus node according to their pos.
+// Candidate node can get ong bonus according to their pos.
 func RegisterCandidateTransferFrom(native *native.NativeService) ([]byte, error) {
 	err := registerCandidate(native, "transferFrom")
 	if err != nil {
@@ -343,7 +343,7 @@ func RegisterCandidateTransferFrom(native *native.NativeService) ([]byte, error)
 }
 
 // Deprecated
-//Unregister a registered candidate node, will remove node from pool, and unfreeze deposit ont.
+// Unregister a registered candidate node, will remove node from pool, and unfreeze deposit ont.
 func UnRegisterCandidate(native *native.NativeService) ([]byte, error) {
 	params := new(UnRegisterCandidateParam)
 	if err := params.Deserialization(common.NewZeroCopySource(native.Input)); err != nil {
@@ -406,8 +406,8 @@ func UnRegisterCandidate(native *native.NativeService) ([]byte, error) {
 }
 
 // Deprecated
-//Approve a registered candidate node
-//Only approved candidate node can participate in consensus selection and get ong bonus.
+// Approve a registered candidate node
+// Only approved candidate node can participate in consensus selection and get ong bonus.
 func ApproveCandidate(native *native.NativeService) ([]byte, error) {
 	params := new(ApproveCandidateParam)
 	if err := params.Deserialization(common.NewZeroCopySource(native.Input)); err != nil {
@@ -533,8 +533,8 @@ func ApproveCandidate(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Reject a registered candidate node, remove node from pool and unfreeze deposit ont
-//Only approved candidate node can participate in consensus selection and get ong bonus.
+// Reject a registered candidate node, remove node from pool and unfreeze deposit ont
+// Only approved candidate node can participate in consensus selection and get ong bonus.
 func RejectCandidate(native *native.NativeService) ([]byte, error) {
 	params := new(RejectCandidateParam)
 	if err := params.Deserialization(common.NewZeroCopySource(native.Input)); err != nil {
@@ -596,9 +596,9 @@ func RejectCandidate(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Put a node into black list, remove node from pool
-//Whole of initPos of black node will be punished, and several percent of authorize deposit will be punished too.
-//Node in black list can't be registered.
+// Put a node into black list, remove node from pool
+// Whole of initPos of black node will be punished, and several percent of authorize deposit will be punished too.
+// Node in black list can't be registered.
 func BlackNode(native *native.NativeService) ([]byte, error) {
 	params := new(BlackNodeParam)
 	if err := params.Deserialization(common.NewZeroCopySource(native.Input)); err != nil {
@@ -669,7 +669,7 @@ func BlackNode(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Remove a node from black list, allow it to be registered
+// Remove a node from black list, allow it to be registered
 func WhiteNode(native *native.NativeService) ([]byte, error) {
 	params := new(WhiteNodeParam)
 	if err := params.Deserialization(common.NewZeroCopySource(native.Input)); err != nil {
@@ -710,8 +710,8 @@ func WhiteNode(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Quit a registered node, used by node owner.
-//Remove node from pool and unfreeze deposit next epoch(candidate node) / next next epoch(consensus node)
+// Quit a registered node, used by node owner.
+// Remove node from pool and unfreeze deposit next epoch(candidate node) / next next epoch(consensus node)
 func QuitNode(native *native.NativeService) ([]byte, error) {
 	params := new(QuitNodeParam)
 	if err := params.Deserialization(common.NewZeroCopySource(native.Input)); err != nil {
@@ -783,7 +783,7 @@ func QuitNode(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Authorize for a node by depositing ONT in this governance contract, used by users
+// Authorize for a node by depositing ONT in this governance contract, used by users
 func AuthorizeForPeer(native *native.NativeService) ([]byte, error) {
 	err := authorizeForPeer(native, "transfer")
 	if err != nil {
@@ -792,7 +792,7 @@ func AuthorizeForPeer(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Authorize for a node by depositing ONT in this governance contract, used by contracts
+// Authorize for a node by depositing ONT in this governance contract, used by contracts
 func AuthorizeForPeerTransferFrom(native *native.NativeService) ([]byte, error) {
 	err := authorizeForPeer(native, "transferFrom")
 	if err != nil {
@@ -801,7 +801,7 @@ func AuthorizeForPeerTransferFrom(native *native.NativeService) ([]byte, error) 
 	return utils.BYTE_TRUE, nil
 }
 
-//UnAuthorize for a node by redeeming ONT from this governance contract
+// UnAuthorize for a node by redeeming ONT from this governance contract
 func UnAuthorizeForPeer(native *native.NativeService) ([]byte, error) {
 	params := &AuthorizeForPeerParam{
 		PeerPubkeyList: make([]string, 0),
@@ -911,7 +911,7 @@ func UnAuthorizeForPeer(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Withdraw unfreezed ONT deposited in this governance contract.
+// Withdraw unfreezed ONT deposited in this governance contract.
 func Withdraw(native *native.NativeService) ([]byte, error) {
 	params := &WithdrawParam{
 		PeerPubkeyList: make([]string, 0),
@@ -979,7 +979,7 @@ func Withdraw(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Go to next consensus epoch
+// Go to next consensus epoch
 func CommitDpos(native *native.NativeService) ([]byte, error) {
 	contract := native.ContextRef.CurrentContext().ContractAddress
 
@@ -1027,7 +1027,7 @@ func CommitDpos(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Update VBFT config
+// Update VBFT config
 func UpdateConfig(native *native.NativeService) ([]byte, error) {
 	// get admin from database
 	adminAddress, err := global_params.GetStorageRole(native,
@@ -1115,7 +1115,7 @@ func UpdateConfig(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Update global params of this governance contract
+// Update global params of this governance contract
 func UpdateGlobalParam(native *native.NativeService) ([]byte, error) {
 	// get admin from database
 	adminAddress, err := global_params.GetStorageRole(native,
@@ -1172,7 +1172,7 @@ func UpdateGlobalParam(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Update global params of this governance contract
+// Update global params of this governance contract
 func UpdateGlobalParam2(native *native.NativeService) ([]byte, error) {
 	if native.Height < NEW_VERSION_BLOCK {
 		return utils.BYTE_FALSE, fmt.Errorf("block num is not reached for this func")
@@ -1213,7 +1213,7 @@ func UpdateGlobalParam2(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Update split curve
+// Update split curve
 func UpdateSplitCurve(native *native.NativeService) ([]byte, error) {
 	// get admin from database
 	adminAddress, err := global_params.GetStorageRole(native,
@@ -1242,7 +1242,7 @@ func UpdateSplitCurve(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Transfer all punished ONT of a black node to a certain address
+// Transfer all punished ONT of a black node to a certain address
 func TransferPenalty(native *native.NativeService) ([]byte, error) {
 	// get admin from database
 	adminAddress, err := global_params.GetStorageRole(native,
@@ -1271,7 +1271,7 @@ func TransferPenalty(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Withdraw unbounded ONG according to deposit ONT in this governance contract
+// Withdraw unbounded ONG according to deposit ONT in this governance contract
 func WithdrawOng(native *native.NativeService) ([]byte, error) {
 	params := new(WithdrawOngParam)
 	if err := params.Deserialization(common.NewZeroCopySource(native.Input)); err != nil {
@@ -1314,7 +1314,7 @@ func WithdrawOng(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Change the status if node can receive authorization from ont holders
+// Change the status if node can receive authorization from ont holders
 func ChangeMaxAuthorization(native *native.NativeService) ([]byte, error) {
 	if native.Height < NEW_VERSION_BLOCK {
 		return utils.BYTE_FALSE, fmt.Errorf("block num is not reached for this func")
@@ -1375,7 +1375,7 @@ func ChangeMaxAuthorization(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Set node cost, node can take some percentage of fee before split
+// Set node cost, node can take some percentage of fee before split
 func SetPeerCost(native *native.NativeService) ([]byte, error) {
 	if native.Height < NEW_VERSION_BLOCK {
 		return utils.BYTE_FALSE, fmt.Errorf("block num is not reached for this func")
@@ -1430,7 +1430,7 @@ func SetPeerCost(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Set node cost, node can take some percentage of fee before split
+// Set node cost, node can take some percentage of fee before split
 func SetFeePercentage(native *native.NativeService) ([]byte, error) {
 	if native.Height < config.GetNewPeerCostHeight() {
 		return utils.BYTE_FALSE, fmt.Errorf("block num is not reached for this func")
@@ -1492,7 +1492,7 @@ func SetFeePercentage(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//Withdraw split fee of address
+// Withdraw split fee of address
 func WithdrawFee(native *native.NativeService) ([]byte, error) {
 	if native.Height < NEW_VERSION_BLOCK {
 		return utils.BYTE_FALSE, fmt.Errorf("block num is not reached for this func")
@@ -1541,7 +1541,7 @@ func WithdrawFee(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//add init pos of a node
+// add init pos of a node
 func AddInitPos(native *native.NativeService) ([]byte, error) {
 	if native.Height < NEW_VERSION_BLOCK {
 		return utils.BYTE_FALSE, fmt.Errorf("block num is not reached for this func")
@@ -1607,7 +1607,7 @@ func AddInitPos(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//reduce init pos of a node
+// reduce init pos of a node
 func ReduceInitPos(native *native.NativeService) ([]byte, error) {
 	if native.Height < NEW_VERSION_BLOCK {
 		return utils.BYTE_FALSE, fmt.Errorf("block num is not reached for this func")
@@ -1698,7 +1698,7 @@ func ReduceInitPos(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//set promise pos of a node
+// set promise pos of a node
 func SetPromisePos(native *native.NativeService) ([]byte, error) {
 	if native.Height < NEW_VERSION_BLOCK {
 		return utils.BYTE_FALSE, fmt.Errorf("block num is not reached for this func")
@@ -1730,7 +1730,7 @@ func SetPromisePos(native *native.NativeService) ([]byte, error) {
 	return utils.BYTE_TRUE, nil
 }
 
-//set gas address to receive 50% of gas fee
+// set gas address to receive 50% of gas fee
 func SetGasAddress(native *native.NativeService) ([]byte, error) {
 	// get operator from database
 	operatorAddress, err := global_params.GetStorageRole(native,
@@ -1884,9 +1884,7 @@ func GetPeerPoolByAddress(native *native.NativeService) ([]byte, error) {
 		}
 		peerPoolList = append(peerPoolList, peerPoolItemForVm)
 	}
-	sort.SliceStable(peerPoolList, func(i, j int) bool {
-		return peerPoolList[i].PeerAddress.ToHexString() > peerPoolList[j].PeerAddress.ToHexString()
-	})
+	sortPeerPoolItemsForVm(peerPoolList)
 
 	peerPoolListForVm := &PeerPoolListForVm{
 		PeerPoolList: peerPoolList,
@@ -1932,12 +1930,32 @@ func GetPeerPoolForVm(native *native.NativeService) (*PeerPoolListForVm, error) 
 		}
 		peerPoolList = append(peerPoolList, peerPoolItemForVm)
 	}
-	sort.SliceStable(peerPoolList, func(i, j int) bool {
-		return peerPoolList[i].PeerAddress.ToHexString() > peerPoolList[j].PeerAddress.ToHexString()
-	})
+	sortPeerPoolItemsForVm(peerPoolList)
 
 	peerPoolListForVm := &PeerPoolListForVm{
 		PeerPoolList: peerPoolList,
 	}
 	return peerPoolListForVm, nil
+}
+
+func sortPeerPoolItemsForVm(items []*PeerPoolItemForVm) {
+	sort.SliceStable(items, func(i, j int) bool {
+		left, right := items[i], items[j]
+		if left.PeerAddress != right.PeerAddress {
+			return left.PeerAddress.ToHexString() > right.PeerAddress.ToHexString()
+		}
+		if left.Index != right.Index {
+			return left.Index > right.Index
+		}
+		if left.Address != right.Address {
+			return left.Address.ToHexString() > right.Address.ToHexString()
+		}
+		if left.Status != right.Status {
+			return left.Status > right.Status
+		}
+		if left.InitPos != right.InitPos {
+			return left.InitPos > right.InitPos
+		}
+		return left.TotalPos > right.TotalPos
+	})
 }
