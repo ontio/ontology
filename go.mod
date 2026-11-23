@@ -16,13 +16,13 @@ require (
 	github.com/howeyc/gopass v0.0.0-20210920133722-c8aef6fb66ef
 	github.com/itchyny/base58-go v0.1.0
 	github.com/laizy/bigint v0.1.3
-	github.com/ontio/ontology-crypto v1.2.4-0.20261118090503-06ab2ff4e6e9
+	github.com/ontio/ontology-crypto v1.2.5
 	github.com/ontio/ontology-eventbus v0.9.1
 	github.com/ontio/wagon v0.4.2
 	github.com/pborman/uuid v1.2.0
 	github.com/prometheus/client_golang v1.12.0
 	github.com/scylladb/go-set v1.0.2
-	github.com/stretchr/testify v1.10.0
+	github.com/stretchr/testify v1.11.1
 	github.com/syndtr/goleveldb v1.0.1-0.20210819022825-2ae1ddf74ef7
 	github.com/urfave/cli v1.22.1
 	golang.org/x/crypto v0.35.0
@@ -119,7 +119,6 @@ require (
 )
 
 replace (
-	github.com/ontio/ontology-crypto => github.com/robinsdan/ocpt v0.0.0-20261120083450-d3a5efa389c9
 	golang.org/x/crypto => github.com/golang/crypto v0.0.0-20210921155107-089bfa567519
 	golang.org/x/net => github.com/golang/net v0.0.0-20210924151903-3ad01bbaa167
 	golang.org/x/sys => github.com/golang/sys v0.0.0-20210927052749-1cf2251ac284
