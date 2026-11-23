@@ -28,6 +28,7 @@ import (
 	"github.com/ontio/ontology/account"
 	"github.com/ontio/ontology/common"
 	"github.com/ontio/ontology/common/config"
+	"github.com/ontio/ontology/common/constants"
 	cstates "github.com/ontio/ontology/core/states"
 	"github.com/ontio/ontology/core/store/leveldbstore"
 	"github.com/ontio/ontology/core/store/overlaydb"
@@ -35,6 +36,8 @@ import (
 	smartcontractcontext "github.com/ontio/ontology/smartcontract/context"
 	"github.com/ontio/ontology/smartcontract/event"
 	"github.com/ontio/ontology/smartcontract/service/native"
+	"github.com/ontio/ontology/smartcontract/service/native/global_params"
+	nativeont "github.com/ontio/ontology/smartcontract/service/native/ont"
 	"github.com/ontio/ontology/smartcontract/service/native/utils"
 	"github.com/ontio/ontology/smartcontract/states"
 	"github.com/ontio/ontology/smartcontract/storage"
@@ -148,10 +151,181 @@ func TestSortPeerPoolItemsForVmDeterministic(t *testing.T) {
 	}
 }
 
+func TestBlacklistedAndQuitPeerWithdrawalAccounting(t *testing.T) {
+	harness := newGovernanceTestHarness(t)
+
+	peerAccount := account.NewAccount("")
+	peerPubkey := hex.EncodeToString(keypair.SerializePublicKey(peerAccount.PublicKey))
+	suffixedPeerPubkey := peerPubkey + "00"
+	normalPeerAccount := account.NewAccount("")
+	normalPeerPubkey := hex.EncodeToString(keypair.SerializePublicKey(normalPeerAccount.PublicKey))
+
+	peerOwner := common.Address{11}
+	aliasOwner := common.Address{12}
+	normalPeerOwner := common.Address{13}
+	peerDelegator := common.Address{14}
+	aliasDelegator := common.Address{15}
+	normalPeerDelegator := common.Address{16}
+	treasury := common.Address{17}
+
+	harness.RegisterCandidate(peerPubkey, peerOwner, 100)
+	harness.SeedHistoricalPeer(suffixedPeerPubkey, aliasOwner, 100, 4)
+	harness.RegisterCandidate(normalPeerPubkey, normalPeerOwner, 100)
+
+	for peer, owner := range map[string]common.Address{
+		peerPubkey:         peerOwner,
+		suffixedPeerPubkey: aliasOwner,
+		normalPeerPubkey:   normalPeerOwner,
+	} {
+		harness.ChangeMaxAuthorization(peer, owner, 1000)
+		harness.SetFeePercentage(peer, owner, 0, 0)
+	}
+
+	harness.AuthorizeForPeer(peerDelegator, []string{peerPubkey}, []uint32{100})
+	harness.AuthorizeForPeer(aliasDelegator, []string{suffixedPeerPubkey}, []uint32{100})
+	harness.AuthorizeForPeer(normalPeerDelegator, []string{normalPeerPubkey}, []uint32{100})
+
+	// Activate CandidatePos and the configured fee window before exiting.
+	harness.CommitDposRounds(3)
+	harness.AdvanceTime(constants.UNBOUND_TIME_INTERVAL)
+
+	harness.BlackNode([]string{peerPubkey, suffixedPeerPubkey})
+	harness.QuitNode(normalPeerPubkey, normalPeerOwner)
+	harness.AdvanceHeight()
+	harness.CommitDpos()
+
+	for _, peer := range []string{peerPubkey, suffixedPeerPubkey, normalPeerPubkey} {
+		if harness.HasPeer(peer) {
+			t.Fatalf("peer %s was not removed", peer)
+		}
+	}
+
+	peerInfo := harness.AuthorizeInfo(peerPubkey, peerDelegator)
+	aliasInfo := harness.AuthorizeInfo(suffixedPeerPubkey, aliasDelegator)
+	normalInfo := harness.AuthorizeInfo(normalPeerPubkey, normalPeerDelegator)
+	normalOwnerInfo := harness.AuthorizeInfo(normalPeerPubkey, normalPeerOwner)
+	peerOwnerInfo := harness.AuthorizeInfo(peerPubkey, peerOwner)
+
+	if peerInfo.WithdrawUnfreezePos != 95 || aliasInfo.WithdrawUnfreezePos != 95 {
+		t.Fatalf("blacklisted delegators withdrawable ONT: peer=%d alias=%d",
+			peerInfo.WithdrawUnfreezePos, aliasInfo.WithdrawUnfreezePos)
+	}
+	if normalInfo.WithdrawUnfreezePos != 100 || normalOwnerInfo.WithdrawUnfreezePos != 100 {
+		t.Fatalf("normal exit withdrawable ONT: delegator=%d owner=%d",
+			normalInfo.WithdrawUnfreezePos, normalOwnerInfo.WithdrawUnfreezePos)
+	}
+	if peerOwnerInfo.WithdrawUnfreezePos != 0 {
+		t.Fatalf("blacklisted owner unexpectedly has %d withdrawable ONT", peerOwnerInfo.WithdrawUnfreezePos)
+	}
+
+	for _, peer := range []string{peerPubkey, suffixedPeerPubkey} {
+		penalty := harness.PenaltyStake(peer)
+		if penalty.InitPos != 100 || penalty.AuthorizePos != 5 {
+			t.Fatalf("penalty stake for %s: init=%d authorize=%d", peer, penalty.InitPos, penalty.AuthorizePos)
+		}
+	}
+	if harness.PenaltyStake(normalPeerPubkey).InitPos != 0 {
+		t.Fatal("normally exited peer has penalty stake")
+	}
+
+	if harness.TotalStake(peerOwner).Stake != 0 || harness.TotalStake(aliasOwner).Stake != 0 {
+		t.Fatal("blacklisted owners retain total stake")
+	}
+	if harness.TotalStake(peerDelegator).Stake != 95 || harness.TotalStake(aliasDelegator).Stake != 95 {
+		t.Fatal("blacklisted delegators have unexpected total stake")
+	}
+	if harness.TotalStake(normalPeerOwner).Stake != 100 || harness.TotalStake(normalPeerDelegator).Stake != 100 {
+		t.Fatal("normally exited participants have unexpected total stake")
+	}
+
+	governance := harness.contract
+	for _, account := range []common.Address{
+		peerOwner, aliasOwner, peerDelegator, aliasDelegator,
+	} {
+		if harness.tokens.sum("ONG", "transferFrom", utils.OntContractAddress, account) == 0 {
+			t.Fatalf("missing ONG settlement for %s", account.ToBase58())
+		}
+	}
+
+	harness.Withdraw(peerDelegator, []string{peerPubkey}, []uint32{95})
+	harness.Withdraw(aliasDelegator, []string{suffixedPeerPubkey}, []uint32{95})
+	harness.Withdraw(normalPeerDelegator, []string{normalPeerPubkey}, []uint32{100})
+	harness.Withdraw(normalPeerOwner, []string{normalPeerPubkey}, []uint32{100})
+
+	if harness.tokens.sum("ONT", "transfer", governance, peerDelegator) != 95 ||
+		harness.tokens.sum("ONT", "transfer", governance, aliasDelegator) != 95 {
+		t.Fatal("blacklisted delegators withdrew unexpected ONT")
+	}
+	if harness.tokens.sum("ONT", "transfer", governance, normalPeerDelegator) != 100 ||
+		harness.tokens.sum("ONT", "transfer", governance, normalPeerOwner) != 100 {
+		t.Fatal("normally exited participants withdrew unexpected ONT")
+	}
+
+	harness.AdvanceTime(constants.UNBOUND_TIME_INTERVAL)
+	harness.TransferPenalty(peerPubkey, treasury)
+	harness.TransferPenalty(suffixedPeerPubkey, treasury)
+	if harness.tokens.sum("ONT", "transfer", governance, treasury) != 210 {
+		t.Fatal("penalty ONT transfer amount mismatch")
+	}
+	if harness.tokens.sum("ONG", "transferFrom", utils.OntContractAddress, treasury) == 0 {
+		t.Fatal("penalty ONG settlement is zero")
+	}
+}
+
 type governanceTestHarness struct {
 	native   *native.NativeService
 	contract common.Address
+	operator common.Address
+	tokens   *tokenTransferTracker
 	t        *testing.T
+}
+
+type tokenTransfer struct {
+	Asset  string
+	Method string
+	From   common.Address
+	To     common.Address
+	Amount uint64
+}
+
+type tokenTransferTracker struct {
+	transfers []tokenTransfer
+}
+
+func (this *tokenTransferTracker) record(asset, method string, input []byte) error {
+	switch method {
+	case "transfer":
+		states := new(nativeont.TransferStates)
+		if err := states.Deserialization(common.NewZeroCopySource(input)); err != nil {
+			return err
+		}
+		for _, state := range states.States {
+			this.transfers = append(this.transfers, tokenTransfer{
+				Asset: asset, Method: method, From: state.From, To: state.To, Amount: state.Value,
+			})
+		}
+	case "transferFrom":
+		state := new(nativeont.TransferFrom)
+		if err := state.Deserialization(common.NewZeroCopySource(input)); err != nil {
+			return err
+		}
+		this.transfers = append(this.transfers, tokenTransfer{
+			Asset: asset, Method: method,
+			From: state.TransferState.From, To: state.TransferState.To, Amount: state.TransferState.Value,
+		})
+	}
+	return nil
+}
+
+func (this *tokenTransferTracker) sum(asset, method string, from, to common.Address) uint64 {
+	var total uint64
+	for _, transfer := range this.transfers {
+		if transfer.Asset == asset && transfer.Method == method &&
+			transfer.From == from && transfer.To == to {
+			total += transfer.Amount
+		}
+	}
+	return total
 }
 
 func (h *governanceTestHarness) SeedHistoricalPeer(
@@ -189,6 +363,9 @@ func (h *governanceTestHarness) SeedHistoricalPeer(
 	}); err != nil {
 		h.t.Fatal(err)
 	}
+	if err := depositTotalStake(h.native, h.contract, owner, initPos); err != nil {
+		h.t.Fatal(err)
+	}
 }
 
 func newGovernanceTestHarness(t *testing.T) *governanceTestHarness {
@@ -212,12 +389,22 @@ func newGovernanceTestHarness(t *testing.T) *governanceTestHarness {
 		ServiceMap: make(map[string]native.Handler),
 		Tx:         tx,
 		Height:     height,
+		Time:       constants.GENESIS_BLOCK_TIMESTAMP + 3600,
 		ContextRef: newTestContextRef(tx),
 	}
+	tokenTracker := new(tokenTransferTracker)
 
 	installNativeContract(t, utils.GovernanceContractAddress, RegisterGovernanceContract)
-	installNativeTestHandler(t, utils.OntContractAddress, "transfer")
-	installNativeTestHandler(t, utils.OngContractAddress, "transfer", "transferFrom", "balanceOf")
+	installNativeTestHandler(t, utils.OntContractAddress, "ONT", tokenTracker, "transfer", "transferFrom")
+	installNativeTestHandler(t, utils.OngContractAddress, "ONG", tokenTracker, "transfer", "transferFrom", "balanceOf")
+
+	operator := common.Address{7}
+	role := common.NewZeroCopySink(nil)
+	utils.EncodeAddress(role, operator)
+	cache.Put(
+		global_params.GenerateOperatorKey(utils.ParamContractAddress),
+		cstates.GenRawStorageItem(role.Bytes()),
+	)
 
 	if err := putGlobalParam(service, utils.GovernanceContractAddress, &GlobalParam{
 		CandidateFee: 0,
@@ -288,6 +475,8 @@ func newGovernanceTestHarness(t *testing.T) *governanceTestHarness {
 	return &governanceTestHarness{
 		native:   service,
 		contract: utils.GovernanceContractAddress,
+		operator: operator,
+		tokens:   tokenTracker,
 		t:        t,
 	}
 }
@@ -324,7 +513,13 @@ func installNativeContract(t *testing.T, address common.Address, register native
 	})
 }
 
-func installNativeTestHandler(t *testing.T, address common.Address, methods ...string) {
+func installNativeTestHandler(
+	t *testing.T,
+	address common.Address,
+	asset string,
+	tracker *tokenTransferTracker,
+	methods ...string,
+) {
 	t.Helper()
 	previous, existed := native.Contracts[address]
 	native.Contracts[address] = func(service *native.NativeService) {
@@ -333,13 +528,16 @@ func installNativeTestHandler(t *testing.T, address common.Address, methods ...s
 		}
 		for _, method := range methods {
 			methodName := method
-			service.Register(methodName, func(*native.NativeService) ([]byte, error) {
+			service.Register(methodName, func(service *native.NativeService) ([]byte, error) {
 				if methodName == "balanceOf" {
 					splitFee, err := getSplitFee(service, utils.GovernanceContractAddress)
 					if err != nil {
 						return nil, err
 					}
 					return common.BigIntToNeoBytes(big.NewInt(int64(splitFee + 1000))), nil
+				}
+				if err := tracker.record(asset, methodName, service.Input); err != nil {
+					return nil, err
 				}
 				return utils.BYTE_TRUE, nil
 			})
@@ -391,6 +589,30 @@ func (harness *governanceTestHarness) CommitDposRounds(rounds int) {
 	}
 }
 
+func (harness *governanceTestHarness) BlackNode(peerPubkeys []string) {
+	harness.invoke(BLACK_NODE, serializeBlackNode(peerPubkeys), harness.operator)
+}
+
+func (harness *governanceTestHarness) QuitNode(peerPubkey string, owner common.Address) {
+	harness.invoke(QUIT_NODE, serializeQuitNode(peerPubkey, owner), owner)
+}
+
+func (harness *governanceTestHarness) Withdraw(address common.Address, peerPubkeys []string, amounts []uint32) {
+	input, err := serializeWithdraw(address, peerPubkeys, amounts)
+	if err != nil {
+		harness.t.Fatal(err)
+	}
+	harness.invoke(WITHDRAW, input, address)
+}
+
+func (harness *governanceTestHarness) TransferPenalty(peerPubkey string, address common.Address) {
+	harness.invoke(TRANSFER_PENALTY, serializeTransferPenalty(peerPubkey, address), harness.operator)
+}
+
+func (harness *governanceTestHarness) AdvanceTime(seconds uint32) {
+	harness.native.Time += seconds
+}
+
 func (harness *governanceTestHarness) SplitFee(address common.Address) uint64 {
 	harness.t.Helper()
 	fee, err := getSplitFeeAddress(harness.native, harness.contract, address)
@@ -409,11 +631,80 @@ func (harness *governanceTestHarness) AuthorizeInfo(peerPubkey string, address c
 	return info
 }
 
+func (harness *governanceTestHarness) PenaltyStake(peerPubkey string) *PenaltyStake {
+	harness.t.Helper()
+	stake, err := getPenaltyStake(harness.native, harness.contract, peerPubkey)
+	if err != nil {
+		harness.t.Fatal(err)
+	}
+	return stake
+}
+
+func (harness *governanceTestHarness) TotalStake(address common.Address) *TotalStake {
+	harness.t.Helper()
+	stake, err := getTotalStake(harness.native, harness.contract, address)
+	if err != nil {
+		harness.t.Fatal(err)
+	}
+	return stake
+}
+
+func (harness *governanceTestHarness) HasPeer(peerPubkey string) bool {
+	harness.t.Helper()
+	view, err := GetView(harness.native, harness.contract)
+	if err != nil {
+		harness.t.Fatal(err)
+	}
+	peerPool, err := GetPeerPoolMap(harness.native, harness.contract, view)
+	if err != nil {
+		harness.t.Fatal(err)
+	}
+	_, ok := peerPool.PeerPoolMap[peerPubkey]
+	return ok
+}
+
 func serializeRegisterCandidate(peerPubkey string, owner common.Address, initPos uint32) []byte {
 	param := &RegisterCandidateParam{
 		PeerPubkey: peerPubkey,
 		Address:    owner,
 		InitPos:    initPos,
+	}
+	sink := common.NewZeroCopySink(nil)
+	param.Serialization(sink)
+	return sink.Bytes()
+}
+
+func serializeBlackNode(peerPubkeys []string) []byte {
+	param := &BlackNodeParam{PeerPubkeyList: peerPubkeys}
+	sink := common.NewZeroCopySink(nil)
+	param.Serialization(sink)
+	return sink.Bytes()
+}
+
+func serializeQuitNode(peerPubkey string, owner common.Address) []byte {
+	param := &QuitNodeParam{PeerPubkey: peerPubkey, Address: owner}
+	sink := common.NewZeroCopySink(nil)
+	param.Serialization(sink)
+	return sink.Bytes()
+}
+
+func serializeWithdraw(address common.Address, peerPubkeys []string, amounts []uint32) ([]byte, error) {
+	param := &WithdrawParam{
+		Address:        address,
+		PeerPubkeyList: peerPubkeys,
+		WithdrawList:   amounts,
+	}
+	sink := common.NewZeroCopySink(nil)
+	if err := param.Serialization(sink); err != nil {
+		return nil, err
+	}
+	return sink.Bytes(), nil
+}
+
+func serializeTransferPenalty(peerPubkey string, address common.Address) []byte {
+	param := &TransferPenaltyParam{
+		PeerPubkey: peerPubkey,
+		Address:    address,
 	}
 	sink := common.NewZeroCopySink(nil)
 	param.Serialization(sink)
