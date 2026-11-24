@@ -23,6 +23,7 @@ import (
 	"fmt"
 
 	"github.com/ontio/ontology/common"
+	"github.com/ontio/ontology/common/log"
 	cstates "github.com/ontio/ontology/core/states"
 	scommon "github.com/ontio/ontology/core/store/common"
 	"github.com/ontio/ontology/smartcontract/service/native"
@@ -124,6 +125,8 @@ func (this *authorizeInfoIterator) decodeAuthorizeInfo() (*AuthorizeInfo, bool, 
 		info.Address[:],
 	)
 	if !bytes.Equal(key, expectedKey) {
+		log.Warnf("authorize info prefix mismatch: key=%x expectedKey=%x peerPubkey=%x infoPeerPubkey=%s infoAddress=%s",
+			key, expectedKey, this.peerPubkeyPrefix, info.PeerPubkey, info.Address.ToBase58())
 		return nil, false, nil
 	}
 	return info, true, nil
