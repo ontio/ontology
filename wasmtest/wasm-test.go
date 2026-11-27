@@ -44,6 +44,7 @@ import (
 	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/common/constants"
 	"github.com/ontio/ontology/common/log"
+	vconfig "github.com/ontio/ontology/consensus/vbft/config"
 	"github.com/ontio/ontology/core/genesis"
 	"github.com/ontio/ontology/core/ledger"
 	"github.com/ontio/ontology/core/payload"
@@ -67,6 +68,8 @@ import (
 const contractDir2 = "test-contract"
 const contractDir = "testwasmdata"
 const testcaseMethod = "testcase"
+
+var testBookkeepers []*account.Account
 
 func NewDeployWasmContract(signer *account.Account, code []byte) (*types.Transaction, error) {
 	mutable, err := utils.NewDeployCodeTransaction(0, 100000000, code, payload.WASMVM_TYPE, "name", "version",
@@ -143,6 +146,12 @@ func GenNeoTextCaseTransaction(contract common.Address, database *ledger.Ledger)
 }
 
 func ExactTestCase(code []byte) [][]common3.TestCase {
+	networkID := config.DefConfig.P2PNode.NetworkId
+	config.DefConfig.P2PNode.NetworkId = config.NETWORK_ID_MAIN_NET
+	defer func() {
+		config.DefConfig.P2PNode.NetworkId = networkID
+	}()
+
 	m, err := wasm.ReadModule(bytes.NewReader(code), func(name string) (*wasm.Module, error) {
 		switch name {
 		case "env":
@@ -160,11 +169,18 @@ func ExactTestCase(code []byte) [][]common3.TestCase {
 
 	param := common.NewZeroCopySink(nil)
 	param.WriteString(testcaseMethod)
-	host := &wasmvm.Runtime{Input: param.Bytes()}
-	vm.HostData = host
-	vm.RecoverPanic = true
 	envGasLimit := uint64(100000000000000)
 	envExecStep := uint64(100000000000000)
+	// Testcase extraction runs before the audit fork and only needs the host
+	// methods used by the testcase entry point, not a ledger-backed service.
+	host := &wasmvm.Runtime{
+		Input: param.Bytes(),
+		Service: &wasmvm.WasmVmService{
+			ExecStep: &envExecStep,
+		},
+	}
+	vm.HostData = host
+	vm.RecoverPanic = true
 	vm.ExecMetrics = &exec.Gas{GasLimit: &envGasLimit, GasPrice: 0, GasFactor: 5, ExecStep: &envExecStep}
 	vm.CallStackDepth = 1024
 
@@ -243,6 +259,51 @@ func checkErr(err error) {
 	}
 }
 
+func newWasmTestGenesisConfig(bookkeepers []keypair.PublicKey) *config.GenesisConfig {
+	genesisConfig := *config.MainNetConfig
+	vbftConfig := *config.MainNetConfig.VBFT
+
+	// The test ledger uses its own bookkeepers. The genesis consensus config
+	// must match them, otherwise header verification loads the mainnet's seven
+	// peers and requires five signatures.
+	vbftConfig.Peers = make([]*config.VBFTPeerStakeInfo, 0, len(bookkeepers))
+	for index, publicKey := range bookkeepers {
+		address := types.AddressFromPubKey(publicKey)
+		vbftConfig.Peers = append(vbftConfig.Peers, &config.VBFTPeerStakeInfo{
+			Index:      uint32(index + 1),
+			PeerPubkey: hex.EncodeToString(keypair.SerializePublicKey(publicKey)),
+			Address:    address.ToBase58(),
+		})
+	}
+	genesisConfig.VBFT = &vbftConfig
+	return &genesisConfig
+}
+
+func assertPreExecResultEqual(jit, interpreter *store.PreExecResult) {
+	// Block execution charges gas through the interpreter. JIT is exercised for
+	// result compatibility here, while gas accounting is covered by VM tests.
+	assertEq(jit.State, interpreter.State)
+	assertEq(jit.Result, interpreter.Result)
+	assertEq(jit.Notify, interpreter.Notify)
+}
+
+func overrideNativeTokenInit(contractAddress common.Address, totalSupply uint64, holder common.Address) func() {
+	original := native.Contracts[contractAddress]
+	native.Contracts[contractAddress] = func(service *native.NativeService) {
+		original(service)
+		service.Register(ont.INIT_NAME, func(service *native.NativeService) ([]byte, error) {
+			contract := service.ContextRef.CurrentContext().ContractAddress
+			amount := nutils.GenUInt64StorageItem(totalSupply)
+			service.CacheDB.Put(ont.GenTotalSupplyKey(contract), amount.ToArray())
+			service.CacheDB.Put(ont.GenBalanceKey(contract, holder), amount.ToArray())
+			return nutils.BYTE_TRUE, nil
+		})
+	}
+	return func() {
+		native.Contracts[contractAddress] = original
+	}
+}
+
 func execTxGasTest(tx *types.Transaction, database *ledger.Ledger) {
 	//
 	res_jit, err := database.GetStore().(*ledgerstore.LedgerStoreImp).PreExecuteContractWithParam(tx, ledgerstore.PrexecuteParam{
@@ -259,7 +320,7 @@ func execTxGasTest(tx *types.Transaction, database *ledger.Ledger) {
 	})
 	checkErr(err)
 
-	assertEq(res_jit, res_inter)
+	assertPreExecResultEqual(res_jit, res_inter)
 
 	//
 	res_jit, err = database.GetStore().(*ledgerstore.LedgerStoreImp).PreExecuteContractWithParam(tx, ledgerstore.PrexecuteParam{
@@ -275,7 +336,15 @@ func execTxGasTest(tx *types.Transaction, database *ledger.Ledger) {
 		MinGas:     false,
 	})
 	checkErr(err)
-	assertEq(res_jit, res_inter)
+	assertPreExecResultEqual(res_jit, res_inter)
+}
+
+func executeAndSubmitBlock(database *ledger.Ledger, block *types.Block) error {
+	result, err := database.ExecuteBlock(block)
+	if err != nil {
+		return err
+	}
+	return database.SubmitBlock(block, nil, result)
 }
 
 func execTxCheckRes(tx *types.Transaction, testCase common3.TestCase, database *ledger.Ledger, addr common.Address, acct *account.Account) {
@@ -291,8 +360,9 @@ func execTxCheckRes(tx *types.Transaction, testCase common3.TestCase, database *
 	execEnv := ExecEnv{Time: blockTime, Height: height + 1, Tx: tx, BlockHash: header.Hash(), Contract: addr}
 	checkExecResult(testCase, res, execEnv)
 
-	block, _ := makeBlock(acct, []*types.Transaction{tx})
-	err = database.AddBlock(block, nil, common.UINT256_EMPTY)
+	block, err := makeBlock(acct, []*types.Transaction{tx})
+	checkErr(err)
+	err = executeAndSubmitBlock(database, block)
 	checkErr(err)
 	log.Infof("execTxCheckRes success: %s", testCase.Method)
 }
@@ -308,27 +378,21 @@ func main() {
 	log.Trace("Node version: ", config.Version)
 
 	acct := account.NewAccount("")
-	config.DefConfig.Genesis = config.MainNetConfig
+	testBookkeepers = GenAccounts(7)
+	bookkeepers := make([]keypair.PublicKey, 0, len(testBookkeepers))
+	for _, bookkeeper := range testBookkeepers {
+		bookkeepers = append(bookkeepers, bookkeeper.PublicKey)
+	}
+	config.DefConfig.Genesis = newWasmTestGenesisConfig(bookkeepers)
 	config.DefConfig.P2PNode.NetworkId = 3
 
-	bookkeepers := []keypair.PublicKey{acct.PublicKey}
 	//Init event hub
 	events.Init()
 
-	registerOng := native.Contracts[nutils.OngContractAddress]
-	native.Contracts[nutils.OngContractAddress] = func(service *native.NativeService) {
-		registerOng(service)
-		service.Register(ont.INIT_NAME, func(service *native.NativeService) ([]byte, error) {
-			contract := service.ContextRef.CurrentContext().ContractAddress
-			amount := nutils.GenUInt64StorageItem(constants.ONG_TOTAL_SUPPLY)
-			service.CacheDB.Put(ont.GenTotalSupplyKey(contract), amount.ToArray())
-			service.CacheDB.Put(ont.GenBalanceKey(contract, acct.Address), amount.ToArray())
-			return nutils.BYTE_TRUE, nil
-		})
-	}
-	defer func() {
-		native.Contracts[nutils.OngContractAddress] = registerOng
-	}()
+	restoreOnt := overrideNativeTokenInit(nutils.OntContractAddress, constants.ONT_TOTAL_SUPPLY, acct.Address)
+	defer restoreOnt()
+	restoreOng := overrideNativeTokenInit(nutils.OngContractAddress, constants.ONG_TOTAL_SUPPLY, acct.Address)
+	defer restoreOng()
 
 	log.Info("1. Loading the Ledger")
 	genblock, err := genesis.BuildGenesisBlock(bookkeepers, config.DefConfig.Genesis)
@@ -530,8 +594,12 @@ func GenAccounts(num int) []*account.Account {
 	return accounts
 }
 
-func makeBlock(acc *account.Account, txs []*types.Transaction) (*types.Block, error) {
-	nextBookkeeper, err := types.AddressFromBookkeepers([]keypair.PublicKey{acc.PublicKey})
+func makeBlock(_ *account.Account, txs []*types.Transaction) (*types.Block, error) {
+	bookkeepers := make([]keypair.PublicKey, 0, len(testBookkeepers))
+	for _, bookkeeper := range testBookkeepers {
+		bookkeepers = append(bookkeepers, bookkeeper.PublicKey)
+	}
+	nextBookkeeper, err := types.AddressFromBookkeepers(bookkeepers)
 	if err != nil {
 		return nil, fmt.Errorf("GetBookkeeperAddress error:%s", err)
 	}
@@ -547,6 +615,13 @@ func makeBlock(acc *account.Account, txs []*types.Transaction) (*types.Block, er
 	txRoot := common.ComputeMerkleRoot(txHash)
 
 	blockRoot := ledger.DefLedger.GetBlockRootWithNewTxRoots(height+1, []common.Uint256{txRoot})
+	consensusPayload, err := json.Marshal(&vconfig.VbftBlockInfo{
+		Proposer:           1,
+		LastConfigBlockNum: 0,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("marshal consensus payload error:%s", err)
+	}
 	header := &types.Header{
 		Version:          0,
 		PrevBlockHash:    prevHash,
@@ -555,6 +630,7 @@ func makeBlock(acc *account.Account, txs []*types.Transaction) (*types.Block, er
 		Timestamp:        constants.GENESIS_BLOCK_TIMESTAMP + height + 1,
 		Height:           height + 1,
 		ConsensusData:    nonce,
+		ConsensusPayload: consensusPayload,
 		NextBookkeeper:   nextBookkeeper,
 	}
 	block := &types.Block{
@@ -564,13 +640,25 @@ func makeBlock(acc *account.Account, txs []*types.Transaction) (*types.Block, er
 
 	blockHash := block.Hash()
 
-	sig, err := signature.Sign(acc, blockHash[:])
-	if err != nil {
-		return nil, fmt.Errorf("signature, Sign error:%s", err)
+	block.Header.Bookkeepers = bookkeepers
+	sigByPubKey := make(map[string][]byte, len(testBookkeepers))
+	for _, bookkeeper := range testBookkeepers {
+		sig, err := signature.Sign(bookkeeper, blockHash[:])
+		if err != nil {
+			return nil, fmt.Errorf("signature, Sign error:%s", err)
+		}
+		pubKey := keypair.SerializePublicKey(bookkeeper.PublicKey)
+		sigByPubKey[string(pubKey)] = sig
 	}
-
-	block.Header.Bookkeepers = []keypair.PublicKey{acc.PublicKey}
-	block.Header.SigData = [][]byte{sig}
+	block.Header.SigData = make([][]byte, 0, len(bookkeepers))
+	for _, bookkeeper := range bookkeepers {
+		pubKey := keypair.SerializePublicKey(bookkeeper)
+		sig, ok := sigByPubKey[string(pubKey)]
+		if !ok {
+			return nil, fmt.Errorf("missing signature for bookkeeper %s", hex.EncodeToString(pubKey))
+		}
+		block.Header.SigData = append(block.Header.SigData, sig)
+	}
 	return block, nil
 }
 

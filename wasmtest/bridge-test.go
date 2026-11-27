@@ -129,7 +129,7 @@ func deployContract(contract []Item, acct *account.Account, database *ledger.Led
 	}
 	block, err := makeBlock(acct, txes)
 	checkErr(err)
-	err = database.AddBlock(block, nil, common.UINT256_EMPTY)
+	err = executeAndSubmitBlock(database, block)
 	checkErr(err)
 }
 
