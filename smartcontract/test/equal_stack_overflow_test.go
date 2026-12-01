@@ -60,5 +60,6 @@ func TestEqualStackOverflow(t *testing.T) {
 	engine, _ := sc.NewExecuteEngine(code, types.InvokeNeo)
 	_, err := engine.Invoke()
 
-	assert.Nil(t, err)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "over max depth")
 }

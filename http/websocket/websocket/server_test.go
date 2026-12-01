@@ -142,4 +142,4 @@ func (c *countingConn) WriteMessage(messageType int, data []byte) error {
 
 func (c *countingConn) SetWriteDeadline(t time.Time) error { return nil }
 
-func (c *countingConn) Close() error                       { return nil }
+func (c *countingConn) Close() error { return nil }

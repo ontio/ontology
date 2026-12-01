@@ -123,10 +123,11 @@ func prepareEthAcct(database *ledger.Ledger, acct *account.Account, gasPrice, ga
 }
 
 func genBlock(database *ledger.Ledger, acct *account.Account, tx *types.Transaction) {
-	_, err := database.PreExecuteContract(tx)
+	block, err := makeBlock(acct, []*types.Transaction{tx})
 	checkErr(err)
-	block, _ := makeBlock(acct, []*types.Transaction{tx})
-	err = database.AddBlock(block, nil, common2.UINT256_EMPTY)
+	result, err := database.ExecuteBlock(block)
+	checkErr(err)
+	err = database.SubmitBlock(block, nil, result)
 	checkErr(err)
 }
 

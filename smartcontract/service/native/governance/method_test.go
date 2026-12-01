@@ -800,7 +800,9 @@ func (this *testContextRef) CheckWitness(address common.Address) bool {
 	return false
 }
 
-func (this *testContextRef) PushNotifications([]*event.NotifyEventInfo) {}
+func (this *testContextRef) PushNotifications([]*event.NotifyEventInfo) error {
+	return nil
+}
 
 func (this *testContextRef) NewExecuteEngine([]byte, types.TransactionType) (smartcontractcontext.Engine, error) {
 	return nil, fmt.Errorf("test context does not support nested VM execution")

@@ -20,6 +20,7 @@ package integrationtest
 import (
 	"crypto/ecdsa"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io/ioutil"
 	"math/big"
@@ -36,6 +37,7 @@ import (
 	"github.com/ontio/ontology/common/config"
 	"github.com/ontio/ontology/common/constants"
 	"github.com/ontio/ontology/common/log"
+	vconfig "github.com/ontio/ontology/consensus/vbft/config"
 	"github.com/ontio/ontology/core/genesis"
 	"github.com/ontio/ontology/core/ledger"
 	"github.com/ontio/ontology/core/payload"
@@ -46,6 +48,24 @@ import (
 	"github.com/ontio/ontology/smartcontract/service/native/ont"
 	nutils "github.com/ontio/ontology/smartcontract/service/native/utils"
 )
+
+var testBookkeepers []*account.Account
+
+func newIntegrationGenesisConfig(bookkeepers []keypair.PublicKey) *config.GenesisConfig {
+	genesisConfig := *config.MainNetConfig
+	vbftConfig := *config.MainNetConfig.VBFT
+	vbftConfig.Peers = make([]*config.VBFTPeerStakeInfo, 0, len(bookkeepers))
+	for index, publicKey := range bookkeepers {
+		address := types.AddressFromPubKey(publicKey)
+		vbftConfig.Peers = append(vbftConfig.Peers, &config.VBFTPeerStakeInfo{
+			Index:      uint32(index + 1),
+			PeerPubkey: hex.EncodeToString(keypair.SerializePublicKey(publicKey)),
+			Address:    address.ToBase58(),
+		})
+	}
+	genesisConfig.VBFT = &vbftConfig
+	return &genesisConfig
+}
 
 func NewLedger() (*ledger.Ledger, *account.Account) {
 	datadir := "testdata"
@@ -58,10 +78,16 @@ func NewLedger() (*ledger.Ledger, *account.Account) {
 	log.Trace("Node version: ", config.Version)
 
 	acct := account.NewAccount("")
-	config.DefConfig.Genesis = config.MainNetConfig
+	testBookkeepers = make([]*account.Account, 7)
+	bookkeepers := make([]keypair.PublicKey, 0, len(testBookkeepers))
+	for index := range testBookkeepers {
+		testBookkeepers[index] = account.NewAccount("")
+		bookkeepers = append(bookkeepers, testBookkeepers[index].PublicKey)
+	}
+	bookkeepers = keypair.SortPublicKeys(bookkeepers)
+	config.DefConfig.Genesis = newIntegrationGenesisConfig(bookkeepers)
 	config.DefConfig.P2PNode.NetworkId = 3
 
-	bookkeepers := []keypair.PublicKey{acct.PublicKey}
 	//Init event hub
 	//events.Init()
 
@@ -89,8 +115,12 @@ func NewLedger() (*ledger.Ledger, *account.Account) {
 	return database, acct
 }
 
-func makeBlock(acc *account.Account, txs []*types.Transaction) (*types.Block, error) {
-	nextBookkeeper, err := types.AddressFromBookkeepers([]keypair.PublicKey{acc.PublicKey})
+func makeBlock(_ *account.Account, txs []*types.Transaction) (*types.Block, error) {
+	bookkeepers := make([]keypair.PublicKey, 0, len(testBookkeepers))
+	for _, bookkeeper := range testBookkeepers {
+		bookkeepers = append(bookkeepers, bookkeeper.PublicKey)
+	}
+	nextBookkeeper, err := types.AddressFromBookkeepers(bookkeepers)
 	if err != nil {
 		return nil, fmt.Errorf("GetBookkeeperAddress error:%s", err)
 	}
@@ -106,6 +136,13 @@ func makeBlock(acc *account.Account, txs []*types.Transaction) (*types.Block, er
 	txRoot := common.ComputeMerkleRoot(txHash)
 
 	blockRoot := ledger.DefLedger.GetBlockRootWithNewTxRoots(height+1, []common.Uint256{txRoot})
+	consensusPayload, err := json.Marshal(&vconfig.VbftBlockInfo{
+		Proposer:           1,
+		LastConfigBlockNum: 0,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("marshal consensus payload error:%s", err)
+	}
 	header := &types.Header{
 		Version:          0,
 		PrevBlockHash:    prevHash,
@@ -114,6 +151,7 @@ func makeBlock(acc *account.Account, txs []*types.Transaction) (*types.Block, er
 		Timestamp:        constants.GENESIS_BLOCK_TIMESTAMP + height + 1,
 		Height:           height + 1,
 		ConsensusData:    nonce,
+		ConsensusPayload: consensusPayload,
 		NextBookkeeper:   nextBookkeeper,
 	}
 	block := &types.Block{
@@ -123,13 +161,25 @@ func makeBlock(acc *account.Account, txs []*types.Transaction) (*types.Block, er
 
 	blockHash := block.Hash()
 
-	sig, err := signature.Sign(acc, blockHash[:])
-	if err != nil {
-		return nil, fmt.Errorf("signature, Sign error:%s", err)
+	block.Header.Bookkeepers = bookkeepers
+	sigByPubKey := make(map[string][]byte, len(testBookkeepers))
+	for _, bookkeeper := range testBookkeepers {
+		sig, err := signature.Sign(bookkeeper, blockHash[:])
+		if err != nil {
+			return nil, fmt.Errorf("signature, Sign error:%s", err)
+		}
+		pubKey := keypair.SerializePublicKey(bookkeeper.PublicKey)
+		sigByPubKey[string(pubKey)] = sig
 	}
-
-	block.Header.Bookkeepers = []keypair.PublicKey{acc.PublicKey}
-	block.Header.SigData = [][]byte{sig}
+	block.Header.SigData = make([][]byte, 0, len(bookkeepers))
+	for _, publicKey := range bookkeepers {
+		pubKey := keypair.SerializePublicKey(publicKey)
+		sig, ok := sigByPubKey[string(pubKey)]
+		if !ok {
+			return nil, fmt.Errorf("missing signature for bookkeeper %s", hex.EncodeToString(pubKey))
+		}
+		block.Header.SigData = append(block.Header.SigData, sig)
+	}
 	return block, nil
 }
 
